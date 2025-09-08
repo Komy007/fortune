@@ -118,35 +118,34 @@
         <a href="javascript:void(0)" class="nav-home-btn" onclick="changeSection('home')">🏠 홈</a>
         
         <div class="dropdown" id="servicesDropdown">
-          <button class="dropdown-btn" onclick="toggleDropdown('servicesDropdown')">
+          <button class="dropdown-btn">
             🔮 운세 서비스 <span class="arrow">▼</span>
           </button>
           <div class="dropdown-content">
-            <a href="#bazi" class="dropdown-item">🔮 명리학</a>
-            <a href="#astrology" class="dropdown-item">⭐ 점성술</a>
-            <a href="#tarot" class="dropdown-item">🃏 타로 점</a>
-                            <a href="#numerology" class="dropdown-item">🔢 숫자 택일</a>
-
+            <div onclick="changeSection('bazi')">🔮 명리학</div>
+            <div onclick="changeSection('astrology')">⭐ 점성술</div>
+            <div onclick="changeSection('tarot')">🃏 타로 점</div>
+            <div onclick="changeSection('numerology')">🔢 숫자 택일</div>
           </div>
         </div>
         
         
         <div class="dropdown" id="galleryDropdown">
-          <button class="dropdown-btn" onclick="toggleDropdown('galleryDropdown')">
+          <button class="dropdown-btn">
             🖼️ Gallery <span class="arrow">▼</span>
           </button>
           <div class="dropdown-content">
-            <a href="#gallery" class="dropdown-item">🖼️ 모델사진</a>
+            <div onclick="changeSection('gallery')">🖼️ 모델사진</div>
           </div>
         </div>
         
         <div class="dropdown" id="profileDropdown">
-          <button class="dropdown-btn" onclick="toggleDropdown('profileDropdown')">
+          <button class="dropdown-btn">
             👤 내 정보 <span class="arrow">▼</span>
           </button>
           <div class="dropdown-content">
-            <a href="#profile" class="dropdown-item">👤 프로필</a>
-            <a href="#history" class="dropdown-item">📋 분석 기록</a>
+            <div onclick="changeSection('profile')">👤 프로필</div>
+            <div onclick="changeSection('history')">📋 분석 기록</div>
           </div>
         </div>
       </div>
@@ -1254,7 +1253,7 @@
       </div>
     </section>
 
-    <!-- 내 정보 섹션 -->
+    <!-- 내 정보 섹션 - 완전히 새로 생성 -->
     <section id="profile" class="section">
       <div class="profile-bg"></div>
       <div class="container">
@@ -1262,27 +1261,68 @@
           <h2 class="profile-title">👤 내 정보</h2>
           <p class="profile-desc">개인 정보와 생년월일시를 관리할 수 있습니다.</p>
         
-        <form id="profileForm" class="profile-form">
-            <div class="form-row">
-          <div class="form-group">
-                <label for="profileName">이름</label>
-            <input type="text" id="profileName" name="name" required>
+          <!-- 프로필 정보 표시 영역 -->
+          <div id="profileDisplay" class="profile-display">
+            <div class="profile-info-grid">
+              <div class="profile-info-item">
+                <label>이름</label>
+                <div id="displayName" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>출생년도</label>
+                <div id="displayBirthYear" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>출생월</label>
+                <div id="displayBirthMonth" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>출생일</label>
+                <div id="displayBirthDay" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>출생시간</label>
+                <div id="displayBirthTime" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>출생지</label>
+                <div id="displayBirthplace" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>달력 타입</label>
+                <div id="displayCalendarType" class="profile-value">데이터 없음</div>
+              </div>
+              <div class="profile-info-item">
+                <label>성별</label>
+                <div id="displaySex" class="profile-value">데이터 없음</div>
+              </div>
+            </div>
           </div>
-          <div class="form-group">
+
+          <!-- 프로필 편집 폼 -->
+          <form id="profileForm" class="profile-form" style="display: none;">
+            <div class="form-row">
+              <div class="form-group">
+                <label for="profileName">이름</label>
+                <input type="text" id="profileName" name="name" placeholder="이름을 입력하세요">
+              </div>
+              <div class="form-group">
                 <label for="profileBirthplace">출생지</label>
-                <input type="text" id="profileBirthplace" name="birthplace" placeholder="도시명">
+                <input type="text" id="profileBirthplace" name="birthplace" placeholder="출생지를 입력하세요">
               </div>
             </div>
             
             <div class="form-row">
               <div class="form-group">
                 <label for="profileYear">출생년도</label>
-            <select id="profileYear" name="birthYear" required></select>
-          </div>
-          <div class="form-group">
+                <select id="profileYear" name="birthYear">
+                  <option value="">년도 선택</option>
+                </select>
+              </div>
+              <div class="form-group">
                 <label for="profileMonth">출생월</label>
-            <select id="profileMonth" name="birthMonth" required>
-              <option value="">월 선택</option>
+                <select id="profileMonth" name="birthMonth">
+                  <option value="">월 선택</option>
                   <option value="1">1월</option>
                   <option value="2">2월</option>
                   <option value="3">3월</option>
@@ -1295,40 +1335,50 @@
                   <option value="10">10월</option>
                   <option value="11">11월</option>
                   <option value="12">12월</option>
-            </select>
-          </div>
+                </select>
+              </div>
             </div>
             
             <div class="form-row">
-          <div class="form-group">
+              <div class="form-group">
                 <label for="profileDay">출생일</label>
-            <select id="profileDay" name="birthDay" required></select>
-          </div>
-          <div class="form-group">
-                <label for="profileBirthTime">출생시간 (HH:MM)</label>
-                <input type="time" id="profileBirthTime" name="birthTime" step="60" required>
-          </div>
-          </div>
+                <select id="profileDay" name="birthDay">
+                  <option value="">일 선택</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="profileBirthTime">출생시간</label>
+                <input type="time" id="profileBirthTime" name="birthTime" step="60">
+              </div>
+            </div>
             
             <div class="form-row">
-          <div class="form-group">
-            <label>달력</label>
-            <div class="chip-group">
-              <label class="chip"><input type="radio" name="calendarType" value="solar" checked><span>양력</span></label>
-              <label class="chip"><input type="radio" name="calendarType" value="lunar"><span>음력</span></label>
+              <div class="form-group">
+                <label>달력 타입</label>
+                <div class="chip-group">
+                  <label class="chip"><input type="radio" name="calendarType" value="solar"><span>양력</span></label>
+                  <label class="chip"><input type="radio" name="calendarType" value="lunar"><span>음력</span></label>
+                </div>
+              </div>
+              <div class="form-group">
+                <label>성별</label>
+                <div class="chip-group">
+                  <label class="chip"><input type="radio" name="sex" value="male"><span>남성</span></label>
+                  <label class="chip"><input type="radio" name="sex" value="female"><span>여성</span></label>
+                </div>
+              </div>
             </div>
-          </div>
-          <div class="form-group">
-            <label>성별</label>
-            <div class="chip-group">
-              <label class="chip"><input type="radio" name="sex" value="male"><span>남</span></label>
-              <label class="chip"><input type="radio" name="sex" value="female"><span>여</span></label>
-            </div>
-          </div>
-          </div>
             
-            <button type="submit" class="profile-submit-btn">정보 업데이트</button>
-        </form>
+            <div class="form-actions">
+              <button type="button" id="cancelEditBtn" class="btn-secondary">취소</button>
+              <button type="submit" class="btn-primary">정보 업데이트</button>
+            </div>
+          </form>
+
+          <!-- 편집 버튼 -->
+          <div class="profile-actions">
+            <button id="editProfileBtn" class="btn-primary">프로필 편집</button>
+          </div>
         
           <div id="profileResult" class="profile-result"></div>
         </div>

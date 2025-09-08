@@ -1,7 +1,7 @@
 const express = require('express');
 const path = require('path');
 const bodyParser = require('body-parser');
-const sqlite3 = require('sqlite3').verbose();
+const Database = require('better-sqlite3');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const cookieParser = require('cookie-parser');
@@ -86,30 +86,20 @@ console.log('🌍 환경:', process.env.NODE_ENV);
 
 // 메모리 데이터베이스 사용 시 디렉토리 생성 불필요
 
-const db = new sqlite3.Database(dbPath, (err) => {
-  if (err) {
-    console.error('❌ 데이터베이스 연결 실패:', err);
-    console.error('❌ 오류 상세:', err.message);
-    console.error('❌ 오류 코드:', err.code);
-  } else {
-    console.log('✅ 데이터베이스 연결 성공');
-    console.log('✅ 데이터베이스 경로:', dbPath);
-  }
-});
+const db = new Database(dbPath);
+console.log('✅ 데이터베이스 연결 성공');
+console.log('✅ 데이터베이스 경로:', dbPath);
 
 // 데이터베이스 연결 상태 확인 함수
 function checkDatabaseConnection() {
-  return new Promise((resolve, reject) => {
-    db.get('SELECT 1', (err, row) => {
-      if (err) {
-        console.error('❌ 데이터베이스 연결 상태 확인 실패:', err);
-        reject(err);
-      } else {
-        console.log('✅ 데이터베이스 연결 상태 정상');
-        resolve(true);
-      }
-    });
-  });
+  try {
+    db.prepare('SELECT 1').get();
+    console.log('✅ 데이터베이스 연결 상태 정상');
+    return true;
+  } catch (err) {
+    console.error('❌ 데이터베이스 연결 상태 확인 실패:', err);
+    return false;
+  }
 }
 
 db.exec('PRAGMA journal_mode = WAL;');
@@ -207,27 +197,23 @@ db.exec(`
 });
 
 // 기본 관리자 사용자 생성 (ID: 1)
-db.get('SELECT id FROM users WHERE id = 1', (err, adminExists) => {
-  if (err) {
-    console.warn('관리자 사용자 확인 실패:', err.message);
-    return;
-  }
+try {
+  const adminExists = db.prepare('SELECT id FROM users WHERE id = 1').get();
   
   if (!adminExists) {
     console.log('🔧 기본 관리자 사용자 생성 중...');
     const adminPasswordHash = bcrypt.hashSync('12341234', 10);
-    db.run(`
+    const insertAdmin = db.prepare(`
       INSERT INTO users (id, email, name, username, password_hash, birth_year, birth_month, birth_day, birth_hour) 
       VALUES (1, 'admin@fortune.com', '관리자', 'admin', ?, 1990, 1, 1, 0)
-    `, [adminPasswordHash], function(err) {
-      if (err) {
-        console.log('⚠️ 기본 관리자 사용자 생성 실패 (이미 존재할 수 있음):', err.message);
-      } else {
-        console.log('✅ 기본 관리자 사용자 생성 완료 (ID: 1)');
-      }
-    });
+    `);
+    
+    insertAdmin.run(adminPasswordHash);
+    console.log('✅ 기본 관리자 사용자 생성 완료 (ID: 1)');
   }
-});
+} catch (err) {
+  console.log('⚠️ 기본 관리자 사용자 확인/생성 실패:', err.message);
+}
 
 // 인증 미들웨어
 function authenticateToken(req, res, next) {
@@ -237,6 +223,14 @@ function authenticateToken(req, res, next) {
   
   // 쿠키에서 토큰 확인 (기존 방식)
   const cookieToken = req.cookies.token;
+  
+  console.log('🔍 인증 토큰 확인:', {
+    url: req.url,
+    method: req.method,
+    hasAuthHeader: !!authHeader,
+    hasCookieToken: !!cookieToken,
+    authHeaderPreview: authHeader ? authHeader.substring(0, 20) + '...' : '없음'
+  });
   
   // 둘 중 하나라도 있으면 사용
   const finalToken = token || cookieToken;
@@ -278,14 +272,8 @@ app.post('/api/auth/check-email', (req, res) => {
   }
 
   // 이메일 중복 체크
-  db.get('SELECT id FROM users WHERE email = ?', [email], (err, existingUser) => {
-    if (err) {
-      console.error('이메일 중복 체크 실패:', err);
-      return res.status(500).json({ 
-        error: 'database_error',
-        message: '데이터베이스 오류가 발생했습니다.' 
-      });
-    }
+  try {
+    const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
     
     if (existingUser) {
       console.log('❌ 이메일 중복 확인: 이미 존재하는 이메일');
@@ -300,7 +288,13 @@ app.post('/api/auth/check-email', (req, res) => {
       success: true,
       message: '사용 가능한 이메일입니다.' 
     });
-  });
+  } catch (err) {
+    console.error('이메일 중복 체크 실패:', err);
+    return res.status(500).json({ 
+      error: 'database_error',
+      message: '데이터베이스 오류가 발생했습니다.' 
+    });
+  }
 });
 
 // 회원가입 API
@@ -341,14 +335,8 @@ app.post('/api/auth/register', (req, res) => {
 
     // 이메일 중복 체크
     console.log('🔍 이메일 중복 체크 시작:', email);
-    db.get('SELECT id FROM users WHERE email = ?', [email], (err, existingUser) => {
-      if (err) {
-        console.error('❌ 이메일 중복 체크 실패:', err);
-        return res.status(500).json({ 
-          error: 'database_error',
-          message: '데이터베이스 오류가 발생했습니다.' 
-        });
-      }
+    try {
+      const existingUser = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
       console.log('✅ 이메일 중복 체크 완료, 결과:', existingUser);
       
       if (existingUser) {
@@ -361,141 +349,99 @@ app.post('/api/auth/register', (req, res) => {
       
       // 사용자명 중복 체크 (username이 있는 경우)
       if (username) {
-        db.get('SELECT id FROM users WHERE username = ?', [username], (err, existingUsername) => {
-          if (err) {
-            console.error('사용자명 중복 체크 실패:', err);
-            return res.status(500).json({ 
-              error: 'database_error',
-              message: '데이터베이스 오류가 발생했습니다.' 
-            });
-          }
-          
-          if (existingUsername) {
-            console.log('❌ 회원가입 실패: 이미 존재하는 사용자명');
-            return res.status(409).json({ 
-              error: 'username_exists',
-              message: '⚠️ 이미 사용 중인 사용자명입니다!\n다른 사용자명을 사용해주세요.' 
-            });
-          }
-          
-          // 중복 체크 통과 후 사용자 생성
-          createUser();
-        });
-      } else {
-        // username이 없는 경우 바로 사용자 생성
-        createUser();
+        const existingUsername = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
+        
+        if (existingUsername) {
+          console.log('❌ 회원가입 실패: 이미 존재하는 사용자명');
+          return res.status(409).json({ 
+            error: 'username_exists',
+            message: '⚠️ 이미 사용 중인 사용자명입니다!\n다른 사용자명을 사용해주세요.' 
+          });
+        }
       }
       
-      function createUser() {
-        // 비밀번호 해시화
-        bcrypt.hash(password, 10, (err, passwordHash) => {
-          if (err) {
-            console.error('비밀번호 해시화 실패:', err);
-            return res.status(500).json({ 
-              error: 'password_hash_failed',
-              message: '비밀번호 처리 중 오류가 발생했습니다.' 
-            });
-          }
-          
-          // 사용자 생성 (비동기)
-          console.log('👤 사용자 생성 시작:', { email, name, username, birth_year, birth_month, birth_day, birth_hour });
-          db.run(`
-            INSERT INTO users (email, name, username, password_hash, birth_year, birth_month, birth_day, birth_hour) 
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-          `, [email, name, username, passwordHash, birth_year, birth_month, birth_day, birth_hour], function(err) {
-            if (err) {
-              console.error('❌ 사용자 생성 실패:', err);
-              return res.status(500).json({ 
-                error: 'user_creation_failed',
-                message: '사용자 생성 중 오류가 발생했습니다.' 
-              });
-            }
-            
-            const userId = this.lastID;
-            console.log('✅ 사용자 생성 성공, ID:', userId);
+      // 중복 체크 통과 후 사용자 생성
+      // 비밀번호 해시화
+      const passwordHash = bcrypt.hashSync(password, 10);
+      
+      // 사용자 생성
+      console.log('👤 사용자 생성 시작:', { email, name, username, birth_year, birth_month, birth_day, birth_hour });
+      const insertUser = db.prepare(`
+        INSERT INTO users (email, name, username, password_hash, birth_year, birth_month, birth_day, birth_hour) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `);
+      
+      const result = insertUser.run(email, name, username, passwordHash, birth_year, birth_month, birth_day, birth_hour);
+      const userId = result.lastInsertRowid;
+      console.log('✅ 사용자 생성 성공, ID:', userId);
 
-            // 추가 정보 저장 (user_kv 테이블)
-            const extras = {
-              birthplace,
-              calendar_type,
-              sex,
-              time_accuracy,
-              birth_time,
-              birth_year,
-              birth_month,
-              birth_day
-            };
-            
-            let savedCount = 0;
-            const totalExtras = Object.keys(extras).length;
-            
-            Object.entries(extras).forEach(([key, value]) => {
-              if (value !== undefined && value !== null && value !== '') {
-                db.run(`
-                  INSERT OR REPLACE INTO user_kv (user_id, k, v, updated_at) 
-                  VALUES (?, ?, ?, CURRENT_TIMESTAMP)
-                `, [userId, key, JSON.stringify(value)], function(err) {
-                  if (err) {
-                    console.warn(`추가 정보 저장 실패 (${key}):`, err.message);
-                  }
-                  savedCount++;
-                  
-                  // 모든 추가 정보 저장 완료 후 JWT 토큰 생성
-                  if (savedCount === totalExtras) {
-                    createJWTToken();
-                  }
-                });
-              } else {
-                savedCount++;
-                if (savedCount === totalExtras) {
-                  createJWTToken();
-                }
-              }
-            });
-            
-            // 추가 정보가 없는 경우 바로 JWT 토큰 생성
-            if (totalExtras === 0) {
-              createJWTToken();
-            }
-            
-            function createJWTToken() {
-              // JWT 토큰 생성
-              const token = jwt.sign(
-                { uid: userId, email, name },
-                JWT_SECRET,
-                { expiresIn: '7d' }
-              );
-              
-              // 보안 쿠키 설정 (Render 환경 호환)
-              const cookieOptions = {
-                httpOnly: true,
-                sameSite: 'lax',
-                maxAge: 7 * 24 * 60 * 60 * 1000, // 7일
-                secure: process.env.NODE_ENV === 'production',
-                path: '/'
-              };
-              
-              res.cookie('token', token, cookieOptions);
-              
-              res.json({ 
-                success: true, 
-                token: token, // 토큰을 응답에 포함
-                user: { 
-                  id: userId, 
-                  email, 
-                  name, 
-                  username,
-                  birth_year,
-                  birth_month,
-                  birth_day,
-                  birth_hour
-                } 
-              });
-            }
-          });
-        });
-      }
-    });
+      // 추가 정보 저장 (user_kv 테이블)
+      const extras = {
+        birthplace,
+        calendar_type,
+        sex,
+        time_accuracy,
+        birth_time,
+        birth_year,
+        birth_month,
+        birth_day
+      };
+      
+      const insertKv = db.prepare(`
+        INSERT OR REPLACE INTO user_kv (user_id, k, v, updated_at) 
+        VALUES (?, ?, ?, CURRENT_TIMESTAMP)
+      `);
+      
+      Object.entries(extras).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== '') {
+          try {
+            insertKv.run(userId, key, JSON.stringify(value));
+            console.log(`✅ 추가 정보 저장 성공 (${key}):`, value);
+          } catch (err) {
+            console.warn(`추가 정보 저장 실패 (${key}):`, err.message);
+          }
+        }
+      });
+      
+      // JWT 토큰 생성
+      const token = jwt.sign(
+        { uid: userId, email, name },
+        JWT_SECRET,
+        { expiresIn: '7d' }
+      );
+      
+      // 보안 쿠키 설정 (Render 환경 호환)
+      const cookieOptions = {
+        httpOnly: true,
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7일
+        secure: process.env.NODE_ENV === 'production',
+        path: '/'
+      };
+      
+      res.cookie('token', token, cookieOptions);
+      
+      res.json({ 
+        success: true, 
+        token: token, // 토큰을 응답에 포함
+        user: { 
+          id: userId, 
+          email, 
+          name, 
+          username,
+          birth_year,
+          birth_month,
+          birth_day,
+          birth_hour
+        } 
+      });
+    } catch (err) {
+      console.error('❌ 사용자 생성 실패:', err);
+      return res.status(500).json({ 
+        error: 'user_creation_failed',
+        message: '사용자 생성 중 오류가 발생했습니다.' 
+      });
+    }
     
   } catch (error) {
     if (error.message.includes('UNIQUE constraint failed')) {
@@ -538,76 +484,74 @@ app.post('/api/auth/login', (req, res) => {
       return res.status(400).json({ error: 'missing_credentials' });
     }
     
-    // 사용자 조회 (비동기)
-    db.get('SELECT * FROM users WHERE email = ?', [email], (err, user) => {
-      if (err) {
-        console.error('사용자 조회 실패:', err);
-        return res.status(500).json({ error: 'database_error' });
-      }
-      
-      console.log('👤 사용자 조회 결과:', user ? '사용자 발견' : '사용자 없음');
-      
-      if (!user) {
-        console.log('❌ 로그인 실패: 사용자 없음');
-        return res.status(401).json({ error: 'user_not_found', message: '해당 이메일로 가입된 회원이 없습니다.' });
-      }
-      
-      // 비밀번호 검증
-      bcrypt.compare(password, user.password_hash, (err, isValidPassword) => {
-        if (err) {
-          console.error('비밀번호 검증 오류:', err);
-          return res.status(500).json({ error: 'password_verification_failed' });
-        }
-        
-        console.log('🔑 비밀번호 검증 결과:', isValidPassword ? '성공' : '실패');
-        
-        if (!isValidPassword) {
-          console.log('❌ 로그인 실패: 비밀번호 불일치');
-          return res.status(401).json({ error: 'invalid_password', message: '비밀번호가 올바르지 않습니다.' });
-        }
-        
-        // JWT 토큰 생성
-        const token = jwt.sign(
-          { uid: user.id, email: user.email, name: user.name },
-          JWT_SECRET,
-          { expiresIn: '7d' }
-        );
-        
-        // 보안 쿠키 설정 (Render 환경 호환)
-        const cookieOptions = {
-          httpOnly: true,
-          sameSite: 'lax',
-          maxAge: 7 * 24 * 60 * 60 * 1000, // 7일
-          secure: process.env.NODE_ENV === 'production',
-          path: '/'
-        };
-        
-        // Render 환경에서는 도메인 설정 제거
-        if (process.env.NODE_ENV === 'production') {
-          console.log('🍪 Render 환경: 쿠키 설정 (secure: true)');
-        } else {
-          console.log('🍪 개발 환경: 쿠키 설정 (secure: false)');
-        }
-        
-        res.cookie('token', token, cookieOptions);
-        
-        console.log('✅ 로그인 성공:', user.name);
-        
-        res.json({ 
-          success: true, 
-          token: token, // 토큰을 응답에 포함
-          user: {
-            id: user.id,
-            email: user.email,
-            name: user.name,
-            username: user.username,
-            birthYear: user.birth_year,
-            birthMonth: user.birth_month,
-            birthDay: user.birth_day,
-            birthHour: user.birth_hour
-          }
-        });
+    // 사용자 조회
+    const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+    
+    console.log('👤 사용자 조회 결과:', user ? '사용자 발견' : '사용자 없음');
+    
+    if (!user) {
+      console.log('❌ 로그인 실패: 사용자 없음');
+      return res.status(401).json({ 
+        error: 'user_not_found', 
+        message: `"${email}"로 가입된 회원이 없습니다. 회원가입을 진행해주세요.`,
+        email: email
       });
+    }
+      
+    // 비밀번호 검증
+    const isValidPassword = bcrypt.compareSync(password, user.password_hash);
+    
+    console.log('🔑 비밀번호 검증 결과:', isValidPassword ? '성공' : '실패');
+    
+    if (!isValidPassword) {
+      console.log('❌ 로그인 실패: 비밀번호 불일치');
+      return res.status(401).json({ 
+        error: 'invalid_password', 
+        message: '비밀번호가 올바르지 않습니다. 다시 확인해주세요.',
+        email: email
+      });
+    }
+    
+    // JWT 토큰 생성
+    const token = jwt.sign(
+      { uid: user.id, email: user.email, name: user.name },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+    
+    // 보안 쿠키 설정 (Render 환경 호환)
+    const cookieOptions = {
+      httpOnly: true,
+      sameSite: 'lax',
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7일
+      secure: process.env.NODE_ENV === 'production',
+      path: '/'
+    };
+    
+    // Render 환경에서는 도메인 설정 제거
+    if (process.env.NODE_ENV === 'production') {
+      console.log('🍪 Render 환경: 쿠키 설정 (secure: true)');
+    } else {
+      console.log('🍪 개발 환경: 쿠키 설정 (secure: false)');
+    }
+    
+    res.cookie('token', token, cookieOptions);
+    
+    console.log('✅ 로그인 성공:', user.name);
+    
+    res.json({ 
+      success: true, 
+      token: token, // 토큰을 응답에 포함
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        username: user.username,
+        birthYear: user.birth_year,
+        birthMonth: user.birth_month,
+        birthDay: user.birth_day,
+        birthHour: user.birth_hour
+      }
     });
     
   } catch (error) {
@@ -625,29 +569,67 @@ app.post('/api/auth/logout', (req, res) => {
 // 현재 사용자 정보 조회 API
 app.get('/api/me', authenticateToken, (req, res) => {
   try {
-    const user = db.prepare(`
+    console.log('👤 /api/me 요청 받음, userId:', req.user.uid);
+    
+    // 데이터베이스 연결 상태 확인
+    console.log('🔍 데이터베이스 연결 상태:', db ? '연결됨' : '연결 안됨');
+    
+    // better-sqlite3 올바른 방식으로 수정 - Statement 객체 문제 해결
+    console.log('🔍 사용자 ID로 쿼리 실행:', req.user.uid);
+    
+    // better-sqlite3 올바른 방식: prepare() 후 get() 호출
+    const userStmt = db.prepare(`
       SELECT id, email, name, username, birth_year, birth_month, birth_day, birth_hour, created_at 
       FROM users WHERE id = ?
-    `).get(req.user.uid);
+    `);
+    const user = userStmt.get(req.user.uid);
+    
+    console.log('🔍 Statement 객체:', userStmt);
+    console.log('🔍 db.prepare().get() 실행 결과:', user);
+    console.log('🔍 실제 사용자 데이터:', JSON.stringify(user, null, 2));
+    console.log('🔍 user 객체 타입:', typeof user);
+    console.log('🔍 user 객체 키들:', user ? Object.keys(user) : 'null');
     
     if (!user) {
+      console.log('❌ 사용자를 찾을 수 없음');
       return res.status(404).json({ error: 'user_not_found' });
     }
 
-    // user_kv 로드
-    const kvRows = db.prepare('SELECT k, v FROM user_kv WHERE user_id = ?').all(req.user.uid);
+    // user_kv 로드 - better-sqlite3 올바른 방식으로 수정 - Statement 객체 문제 해결
+    console.log('🔍 user_kv 쿼리 실행:', req.user.uid);
+    
+    // better-sqlite3 올바른 방식: prepare() 후 all() 호출
+    const kvStmt = db.prepare('SELECT k, v FROM user_kv WHERE user_id = ?');
+    const kvRows = kvStmt.all(req.user.uid);
+    
+    console.log('🔍 user_kv Statement 객체:', kvStmt);
+    console.log('🔍 user_kv db.prepare().all() 실행 결과:', kvRows);
+    console.log('🔍 실제 user_kv 데이터:', JSON.stringify(kvRows, null, 2));
+    
+    console.log('💾 user_kv 원본 데이터:', kvRows);
+    console.log('🔍 kvRows 타입:', typeof kvRows);
+    console.log('🔍 kvRows가 배열인가:', Array.isArray(kvRows));
+    
     const user_kv = {};
     
     // kvRows가 배열인지 확인
     if (Array.isArray(kvRows)) {
       kvRows.forEach(row => {
-        try { user_kv[row.k] = JSON.parse(row.v); } catch { user_kv[row.k] = row.v; }
+        try { 
+          user_kv[row.k] = JSON.parse(row.v); 
+          console.log(`✅ user_kv 파싱 성공: ${row.k} = ${user_kv[row.k]}`);
+        } catch (e) { 
+          user_kv[row.k] = row.v; 
+          console.log(`⚠️ user_kv 파싱 실패, 원본값 사용: ${row.k} = ${row.v}`);
+        }
       });
     } else {
-      console.error('kvRows is not an array:', typeof kvRows, kvRows);
+      console.error('❌ kvRows is not an array:', typeof kvRows, kvRows);
     }
     
-    res.json({ 
+    console.log('🔍 최종 user_kv:', user_kv);
+    
+    const responseData = { 
       success: true, 
       user: {
         id: user.id,
@@ -661,10 +643,14 @@ app.get('/api/me', authenticateToken, (req, res) => {
         created_at: user.created_at,
         user_kv
       }
-    });
+    };
+    
+    console.log('📤 /api/me 응답 데이터:', JSON.stringify(responseData, null, 2));
+    
+    res.json(responseData);
   } catch (error) {
-    console.error('Get user error:', error);
-    res.status(500).json({ error: 'server_error' });
+    console.error('❌ Get user error:', error);
+    res.status(500).json({ error: 'server_error', message: error.message });
   }
 });
 
@@ -702,6 +688,11 @@ app.get('/api/user', authenticateToken, (req, res) => {
 // 사용자 정보 업데이트 API
 app.put('/api/user', authenticateToken, async (req, res) => {
   try {
+    console.log('🔄 프로필 업데이트 요청 받음:', {
+      userId: req.user.uid,
+      body: req.body
+    });
+    
     // 프론트는 camelCase로 보낼 수 있으므로 대응
     const name = req.body.name;
     const username = req.body.username || null;
@@ -715,13 +706,22 @@ app.put('/api/user', authenticateToken, async (req, res) => {
     const sex = req.body.sex || null;
     const time_accuracy = req.body.time_accuracy || req.body.timeAccuracy || null;
     
+    console.log('📝 추출된 데이터:', {
+      name, username, birth_year, birth_month, birth_day, birth_hour,
+      birth_time, birthplace, calendar_type, sex, time_accuracy
+    });
+    
     const stmt = db.prepare(`
       UPDATE users 
       SET name = ?, username = ?, birth_year = ?, birth_month = ?, birth_day = ?, birth_hour = ?
       WHERE id = ?
     `);
     
-    stmt.run(name, username, birth_year, birth_month, birth_day, birth_hour, req.user.uid);
+    const updateResult = stmt.run(name, username, birth_year, birth_month, birth_day, birth_hour, req.user.uid);
+    console.log('✅ users 테이블 업데이트 결과:', {
+      changes: updateResult.changes,
+      lastInsertRowid: updateResult.lastInsertRowid
+    });
 
     // 보조값 저장
     const upsertKv = db.prepare(`
@@ -736,18 +736,66 @@ app.put('/api/user', authenticateToken, async (req, res) => {
       sex,
       time_accuracy
     };
+    
+    console.log('💾 user_kv 저장할 데이터:', extras);
+    
     Object.entries(extras).forEach(([k,v])=>{
       if (v!==undefined && v!==null && v!=='') {
-        upsertKv.run(req.user.uid, k, JSON.stringify(v));
-        console.log(`✅ user_kv 저장: ${k} = ${v}`);
+        const kvResult = upsertKv.run(req.user.uid, k, JSON.stringify(v));
+        console.log(`✅ user_kv 저장: ${k} = ${v} (changes: ${kvResult.changes})`);
+      } else {
+        console.log(`⏭️ user_kv 건너뜀: ${k} = ${v} (빈 값)`);
       }
     });
 
-    const user = db.prepare('SELECT id, email, name, username, birth_year, birth_month, birth_day, birth_hour FROM users WHERE id = ?').get(req.user.uid);
-    res.json({ success: true, user });
+    // 업데이트된 사용자 정보 조회 (user_kv 포함) - better-sqlite3 올바른 방식으로 수정 - Statement 객체 문제 해결
+    console.log('🔍 업데이트 사용자 ID로 쿼리 실행:', req.user.uid);
+    
+    // better-sqlite3 올바른 방식: prepare() 후 get() 호출
+    const updateUserStmt = db.prepare('SELECT id, email, name, username, birth_year, birth_month, birth_day, birth_hour FROM users WHERE id = ?');
+    const user = updateUserStmt.get(req.user.uid);
+    
+    console.log('🔍 업데이트 Statement 객체:', updateUserStmt);
+    console.log('🔍 업데이트 db.prepare().get() 실행 결과:', user);
+    
+    console.log('👤 업데이트된 사용자 정보:', user);
+    console.log('🔍 업데이트 user 객체 타입:', typeof user);
+    console.log('🔍 업데이트 user 객체 키들:', user ? Object.keys(user) : 'null');
+    
+    // user_kv 정보도 함께 조회 - better-sqlite3 올바른 방식으로 수정 - Statement 객체 문제 해결
+    console.log('🔍 업데이트 user_kv 쿼리 실행:', req.user.uid);
+    
+    // better-sqlite3 올바른 방식: prepare() 후 all() 호출
+    const updateKvStmt = db.prepare('SELECT k, v FROM user_kv WHERE user_id = ?');
+    const kvRows = updateKvStmt.all(req.user.uid);
+    
+    console.log('🔍 업데이트 user_kv Statement 객체:', updateKvStmt);
+    console.log('🔍 업데이트 user_kv db.prepare().all() 실행 결과:', kvRows);
+    
+    console.log('🔍 user_kv 조회 결과:', kvRows);
+    console.log('🔍 업데이트 kvRows 타입:', typeof kvRows);
+    console.log('🔍 업데이트 kvRows가 배열인가:', Array.isArray(kvRows));
+    
+    const userKv = {};
+    if (Array.isArray(kvRows)) {
+      kvRows.forEach(row => {
+        try {
+          userKv[row.k] = JSON.parse(row.v);
+        } catch (e) {
+          userKv[row.k] = row.v;
+        }
+      });
+    }
+    console.log('📋 파싱된 user_kv:', userKv);
+    
+    // user_kv 정보를 user 객체에 추가
+    const userWithKv = { ...user, user_kv: userKv };
+    console.log('✅ 최종 사용자 정보 (user_kv 포함):', userWithKv);
+    
+    res.json({ success: true, user: userWithKv });
   } catch (error) {
-    console.error('Update user error:', error);
-    res.status(500).json({ error: 'update_user_failed' });
+    console.error('❌ Update user error:', error);
+    res.status(500).json({ error: 'update_user_failed', message: error.message });
   }
 });
 
@@ -1499,17 +1547,14 @@ app.get('/api/admin/stats', authenticateAdmin, (req, res) => {
 });
 
 // 관리자 사용자 목록 API
-app.get('/api/admin/users', (req, res) => {
+app.get('/api/admin/users', authenticateAdmin, (req, res) => {
   console.log('👥 관리자 사용자 목록 요청 받음');
-  db.all(`
-    SELECT id, name, email, username, birth_year, birth_month, birth_day, birth_hour, created_at
-    FROM users 
-    ORDER BY created_at DESC
-  `, (err, users) => {
-    if (err) {
-      console.error('❌ Admin users error:', err);
-      return res.status(500).json({ error: 'admin_users_failed' });
-    }
+  try {
+    const users = db.prepare(`
+      SELECT id, name, email, username, birth_year, birth_month, birth_day, birth_hour, created_at
+      FROM users 
+      ORDER BY created_at DESC
+    `).all();
     
     console.log('👥 조회된 사용자 수:', users.length);
     console.log('👥 사용자 데이터 타입:', typeof users, Array.isArray(users));
@@ -1518,7 +1563,10 @@ app.get('/api/admin/users', (req, res) => {
     }
     
     res.json({ success: true, users });
-  });
+  } catch (error) {
+    console.error('❌ Admin users error:', error);
+    res.status(500).json({ error: 'admin_users_failed' });
+  }
 });
 
 
@@ -3851,17 +3899,14 @@ app.post('/api/relationship/detailed', (req, res) => {
 app.get('/api/announcements', (req, res) => {
   console.log('📢 사용자 공지사항 목록 요청 받음');
   
-  db.all(`
-    SELECT a.*, u.name as author_name 
-    FROM announcements a 
-    LEFT JOIN users u ON a.author_id = u.id 
-    WHERE a.is_active = 1
-    ORDER BY a.priority DESC, a.created_at DESC
-  `, (err, announcements) => {
-    if (err) {
-      console.error('❌ 사용자 공지사항 목록 오류:', err);
-      return res.status(500).json({ success: false, error: '공지사항 목록을 불러올 수 없습니다.' });
-    }
+  try {
+    const announcements = db.prepare(`
+      SELECT a.*, u.name as author_name 
+      FROM announcements a 
+      LEFT JOIN users u ON a.author_id = u.id 
+      WHERE a.is_active = 1
+      ORDER BY a.priority DESC, a.created_at DESC
+    `).all();
     
     console.log('📢 사용자 공지사항 조회 결과:', announcements.length, '개');
     console.log('📢 사용자 공지사항 데이터 타입:', typeof announcements, Array.isArray(announcements));
@@ -3870,11 +3915,14 @@ app.get('/api/announcements', (req, res) => {
     }
     
     res.json({ success: true, announcements });
-  });
+  } catch (err) {
+    console.error('❌ 사용자 공지사항 목록 오류:', err);
+    return res.status(500).json({ success: false, error: '공지사항 목록을 불러올 수 없습니다.' });
+  }
 });
 
 // 관리자용 공지사항 등록 API
-app.post('/api/admin/announcements', (req, res) => {
+app.post('/api/admin/announcements', authenticateAdmin, (req, res) => {
   console.log('📢 관리자 공지사항 등록 요청 받음:', req.body);
   
   try {
@@ -3907,18 +3955,15 @@ app.post('/api/admin/announcements', (req, res) => {
 });
 
 // 관리자용 공지사항 목록 API
-app.get('/api/admin/announcements', (req, res) => {
+app.get('/api/admin/announcements', authenticateAdmin, (req, res) => {
   console.log('📢 관리자 공지사항 목록 요청 받음');
-  db.all(`
-    SELECT a.*, u.name as author_name 
-    FROM announcements a 
-    LEFT JOIN users u ON a.author_id = u.id 
-    ORDER BY a.priority DESC, a.created_at DESC
-  `, (err, announcements) => {
-    if (err) {
-      console.error('❌ 관리자 공지사항 목록 오류:', err);
-      return res.status(500).json({ success: false, error: '공지사항 목록을 불러올 수 없습니다.' });
-    }
+  try {
+    const announcements = db.prepare(`
+      SELECT a.*, u.name as author_name 
+      FROM announcements a 
+      LEFT JOIN users u ON a.author_id = u.id 
+      ORDER BY a.priority DESC, a.created_at DESC
+    `).all();
     
     console.log('📢 공지사항 조회 결과:', announcements.length, '개');
     console.log('📢 공지사항 데이터 타입:', typeof announcements, Array.isArray(announcements));
@@ -3927,11 +3972,14 @@ app.get('/api/admin/announcements', (req, res) => {
     }
     
     res.json({ success: true, announcements });
-  });
+  } catch (err) {
+    console.error('❌ 관리자 공지사항 목록 오류:', err);
+    return res.status(500).json({ success: false, error: '공지사항 목록을 불러올 수 없습니다.' });
+  }
 });
 
 // 관리자용 공지사항 상세 조회 API
-app.get('/api/admin/announcements/:id', (req, res) => {
+app.get('/api/admin/announcements/:id', authenticateAdmin, (req, res) => {
   try {
     const { id } = req.params;
     
@@ -3954,7 +4002,7 @@ app.get('/api/admin/announcements/:id', (req, res) => {
 });
 
 // 관리자용 공지사항 삭제 API
-app.delete('/api/admin/announcements/:id', (req, res) => {
+app.delete('/api/admin/announcements/:id', authenticateAdmin, (req, res) => {
   try {
     const { id } = req.params;
     

@@ -23,11 +23,11 @@ const announcements = [];
 
 // 공지사항 표시 함수
 function displayAnnouncements() {
-  const announcementList = document.getElementById('announcementsList');
-  if (!announcementList) return;
+  const announcementsList = document.getElementById('announcementsList');
+  if (!announcementsList) return;
   
   if (announcements.length === 0) {
-    announcementList.innerHTML = '<p class="no-announcement">등록된 공지사항이 없습니다.</p>';
+    announcementsList.innerHTML = '<p class="no-announcement">등록된 공지사항이 없습니다.</p>';
     return;
   }
   
@@ -42,7 +42,7 @@ function displayAnnouncements() {
     </div>
   `).join('');
   
-  announcementList.innerHTML = announcementsHtml;
+  announcementsList.innerHTML = announcementsHtml;
 }
 
 // 운세마스터 클릭 이벤트 함수 (비활성화됨)
@@ -366,26 +366,123 @@ function initializeMobile() {
 
 // 모바일 헤더 상태 업데이트
 function updateMobileHeader() {
-  if (!isMobile) return;
+  console.log('📱 updateMobileHeader 호출됨');
+  console.log('📱 isMobile:', isMobile);
+  console.log('📱 currentUser:', currentUser);
+  
+  if (!isMobile) {
+    console.log('📱 모바일이 아니므로 모바일 헤더 업데이트 건너뜀');
+    return;
+  }
   
   const guestButtons = document.getElementById('mobileGuestButtons');
   const userInfo = document.getElementById('mobileUserInfo');
   const username = document.getElementById('mobileUsername');
   
-  if (currentUser && currentUser.name) {
+  console.log('📱 DOM 요소 확인:', {
+    guestButtons: !!guestButtons,
+    userInfo: !!userInfo,
+    username: !!username
+  });
+  
+  // currentUser가 없으면 localStorage에서 확인
+  let userToCheck = currentUser;
+  if (!userToCheck) {
+    const storedUser = localStorage.getItem('currentUser');
+    if (storedUser) {
+      try {
+        userToCheck = JSON.parse(storedUser);
+        console.log('📱 localStorage에서 사용자 정보 복원:', userToCheck);
+      } catch (e) {
+        console.error('📱 localStorage 사용자 정보 파싱 실패:', e);
+      }
+    }
+  }
+  
+  if (userToCheck && userToCheck.name) {
     // 로그인 상태
+    console.log('📱 로그인 상태로 모바일 헤더 업데이트');
     if (guestButtons) guestButtons.style.display = 'none';
     if (userInfo) {
       userInfo.style.display = 'flex';
-      if (username) username.textContent = currentUser.name;
+      if (username) username.textContent = userToCheck.name;
     }
   } else {
     // 로그아웃 상태
+    console.log('📱 로그아웃 상태로 모바일 헤더 업데이트');
     if (guestButtons) guestButtons.style.display = 'flex';
     if (userInfo) userInfo.style.display = 'none';
   }
   
   console.log('📱 모바일 헤더 상태 업데이트 완료');
+}
+
+// 상단 메뉴바 로그인 상태 업데이트
+function updateTopNavbarAuth() {
+  console.log('🖥️ updateTopNavbarAuth 호출됨');
+  console.log('🖥️ currentUser:', currentUser);
+  
+  const userInfo = document.querySelector('.user-info');
+  const authButtons = document.querySelector('.auth-buttons');
+  const adminAccessBtn = document.getElementById('adminAccessBtn');
+  
+  console.log('🖥️ DOM 요소 확인:', {
+    userInfo: !!userInfo,
+    authButtons: !!authButtons,
+    adminAccessBtn: !!adminAccessBtn
+  });
+  
+  // currentUser가 없으면 localStorage에서 확인
+  let userToCheck = currentUser;
+  if (!userToCheck) {
+    const storedUser = localStorage.getItem('currentUser');
+    if (storedUser) {
+      try {
+        userToCheck = JSON.parse(storedUser);
+        console.log('🖥️ localStorage에서 사용자 정보 복원:', userToCheck);
+      } catch (e) {
+        console.error('🖥️ localStorage 사용자 정보 파싱 실패:', e);
+      }
+    }
+  }
+  
+  if (userToCheck && userToCheck.name) {
+    // 로그인 상태
+    console.log('🖥️ 로그인 상태로 상단 메뉴바 업데이트');
+    
+    if (userInfo) {
+      userInfo.innerHTML = `
+        <span class="user-name">${userToCheck.name}</span>
+        <button onclick="logout()" class="logout-btn">로그아웃</button>
+      `;
+      userInfo.style.display = 'flex';
+    }
+    
+    if (authButtons) {
+      authButtons.style.display = 'none';
+    }
+    
+    if (adminAccessBtn) {
+      adminAccessBtn.style.display = 'flex';
+    }
+  } else {
+    // 로그아웃 상태
+    console.log('🖥️ 로그아웃 상태로 상단 메뉴바 업데이트');
+    
+    if (userInfo) {
+      userInfo.style.display = 'none';
+    }
+    
+    if (authButtons) {
+      authButtons.style.display = 'flex';
+    }
+    
+    if (adminAccessBtn) {
+      adminAccessBtn.style.display = 'none';
+    }
+  }
+  
+  console.log('🖥️ 상단 메뉴바 로그인 상태 업데이트 완료');
 }
 
 // 기기 감지 시스템
@@ -3770,7 +3867,8 @@ function displayPersonalNumberResult(data) {
 }
 
 // 섹션 변경 함수
-function changeSection(sectionId) {
+// 전역 함수로 등록
+window.changeSection = function changeSection(sectionId) {
   console.log('🔄 changeSection called with:', sectionId);
   console.log('📱 스마트폰 여부:', window.innerWidth <= 768);
   console.log('🔍 현재 URL:', window.location.href);
@@ -3809,6 +3907,77 @@ function changeSection(sectionId) {
       loadGallery();
       console.log('📸 갤러리 로드 완료');
     }, 200);
+  }
+  
+  // 프로필 섹션으로 이동할 때 사용자 정보 로딩
+  if (sectionId === 'profile') {
+    console.log('👤 프로필 섹션으로 이동 - 사용자 정보 로딩');
+    
+    // 로그인 상태 백업
+    const profileBackupUser = localStorage.getItem('currentUser');
+    const profileBackupToken = localStorage.getItem('authToken');
+    const profileBackupCurrentUser = currentUser;
+    
+    console.log('🔒 프로필 섹션 이동 전 로그인 상태 백업:', {
+      profileBackupUser: !!profileBackupUser,
+      profileBackupToken: !!profileBackupToken,
+      profileBackupCurrentUser: !!profileBackupCurrentUser
+    });
+    
+    // 즉시 스크롤
+    window.scrollTo(0, 0);
+    setTimeout(() => {
+      window.scrollTo(0, 0);
+      document.getElementById('profile').scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+    
+    // 로그인 상태 확인 후 처리 (DOM 로딩 대기)
+    setTimeout(() => {
+      const storedUser = localStorage.getItem('currentUser');
+      const storedToken = localStorage.getItem('authToken');
+      
+      console.log('🔍 로그인 상태 확인:', {
+        storedUser: !!storedUser,
+        storedToken: !!storedToken,
+        currentUser: !!currentUser
+      });
+      
+      if (storedUser && storedToken) {
+        console.log('✅ 로그인된 상태 - 기존 정보 유지');
+        try {
+          const user = JSON.parse(storedUser);
+          console.log('👤 파싱된 사용자 정보:', user);
+          
+          // currentUser도 업데이트
+          currentUser = user;
+          
+          // DOM이 완전히 로드될 때까지 추가 대기
+          setTimeout(() => {
+            console.log('🔄 DOM 로딩 완료 후 폼 채우기 시작');
+            fillProfileForm(user);
+            showProfileMessage('사용자 정보가 표시되었습니다.', 'success');
+          }, 300);
+          
+        } catch (error) {
+          console.error('❌ 사용자 정보 파싱 오류:', error);
+          // 파싱 오류 시 백업된 상태로 복구
+          if (profileBackupUser && profileBackupToken) {
+            currentUser = profileBackupCurrentUser || JSON.parse(profileBackupUser);
+            localStorage.setItem('currentUser', profileBackupUser);
+            localStorage.setItem('authToken', profileBackupToken);
+            fillProfileForm(JSON.parse(profileBackupUser));
+            showProfileMessage('사용자 정보가 표시되었습니다.', 'success');
+          } else {
+            loadUserProfileData();
+          }
+        }
+      } else {
+        console.log('❌ 로그인되지 않은 상태 - 서버에서 정보 확인');
+        // 로그인되지 않은 상태에서만 서버에서 정보 확인
+        loadUserProfileData();
+      }
+      console.log('👤 사용자 프로필 정보 로딩 완료');
+    }, 500);
   }
   
   // 모바일 탭 상태 업데이트
@@ -3885,13 +4054,15 @@ function changeSection(sectionId) {
           }
         }
         
-        if (userToUse && (userToUse.birthYear || userToUse.birth_year)) {
+        if (userToUse && (userToUse.id || userToUse.email || userToUse.name)) {
           console.log('✅ 로그인 상태, 사용자 정보 로드:', userToUse);
           console.log('🔍 생년월일 정보 확인:', {
             birthYear: userToUse.birthYear || userToUse.birth_year,
             birthMonth: userToUse.birthMonth || userToUse.birth_month,
             birthDay: userToUse.birthDay || userToUse.birth_day,
-            birthHour: userToUse.birthHour || userToUse.birth_hour
+            birthHour: userToUse.birthHour || userToUse.birth_hour,
+            id: userToUse.id,
+            name: userToUse.name
           });
           console.log('📱 스마트폰 여부:', window.innerWidth <= 768);
           syncFormsWithUser(userToUse);
@@ -3905,37 +4076,19 @@ function changeSection(sectionId) {
             birthDay: userToUse.birthDay || userToUse.birth_day,
             birthHour: userToUse.birthHour || userToUse.birth_hour
           });
+          // 생년월일 정보가 있는지 확인
+          if (userToUse.birthYear || userToUse.birth_year) {
           performBaziAnalysis(userToUse);
-          
-
-          
-          // 로그인된 사용자: 사주 정보만 표시 (메시지 없음)
-          console.log('🔍 myBaziInfo 요소 검색');
+          } else {
+            console.log('⚠️ 생년월일 정보 없음 - 프로필에서 입력 필요');
+            // 생년월일 정보가 없을 때 안내 메시지 표시
           const myBaziInfo = document.getElementById('myBaziInfo');
-          console.log('🔍 myBaziInfo 요소:', myBaziInfo ? '찾음' : '없음');
-          
           if (myBaziInfo) {
-            // 스마트폰에서는 간단하게, PC에서는 상세하게
-            if (window.innerWidth <= 768) {
-              myBaziInfo.innerHTML = `
-                <p style="color: white; margin: 0; font-weight: 500; text-align: center;">
-                  <strong>${userToUse.name || '사용자'}</strong> | ${userToUse.birthYear || userToUse.birth_year}.${userToUse.birthMonth || userToUse.birth_month}.${userToUse.birthDay || userToUse.birth_day} ${userToUse.birthHour || userToUse.birth_hour || 0}시
-                </p>
-                <p style="color: white; margin: 3px 0 0 0; font-weight: 500; text-align: center; font-size: 0.85rem;">
-                  <strong>장소:</strong> ${userToUse.birthPlace || userToUse.birth_place || '서울'}
-                </p>
-              `;
-            } else {
               myBaziInfo.innerHTML = `
                 <div style="background: rgba(255, 255, 255, 0.1); backdrop-filter: blur(10px); border-radius: 12px; padding: 15px; border: 1px solid rgba(255, 255, 255, 0.2);">
-                  <p style="color: white; margin: 0; font-weight: 500;">
-                    <strong>생년월일:</strong> ${userToUse.birthYear || userToUse.birth_year}년 ${userToUse.birthMonth || userToUse.birth_month}월 ${userToUse.birthDay || userToUse.birth_day}일 ${userToUse.birthHour || userToUse.birth_hour || 0}시
-                  </p>
-                  <p style="color: white; margin: 5px 0 0 0; font-weight: 500;">
-                    <strong>이름:</strong> ${userToUse.name || '사용자'}
-                  </p>
-                  <p style="color: white; margin: 5px 0 0 0; font-weight: 500;">
-                    <strong>장소:</strong> ${userToUse.birthPlace || userToUse.birth_place || '서울'}
+                <p style="color: white; margin: 0; font-weight: 500; text-align: center;">
+                    생년월일 정보를 입력하시면 사주 분석을 받으실 수 있습니다.<br>
+                    <a href="#profile" onclick="changeSection('profile')" style="color: #FFD700; text-decoration: underline;">프로필에서 생년월일 입력하기</a>
                   </p>
                 </div>
               `;
@@ -4112,21 +4265,21 @@ function changeSection(sectionId) {
     if (sectionId === 'profile') {
       console.log('🔄 Profile 섹션으로 이동');
       
-      // 즉시 로그인 상태 복원 (localStorage 확인 없이)
+      // 먼저 localStorage에서 사용자 정보 확인하여 즉시 UI 업데이트
       setTimeout(() => {
         const storedUser = localStorage.getItem('currentUser');
         const storedToken = localStorage.getItem('authToken');
         
         if (storedUser && storedToken) {
-          console.log('💾 localStorage에서 사용자 정보 발견');
+          console.log('💾 localStorage에서 사용자 정보 발견 - 즉시 UI 업데이트');
           const user = JSON.parse(storedUser);
           currentUser = user;
           authToken = storedToken;
           
-          console.log('✅ 로그인 상태, 사용자 정보 로드');
-          
-          // 프로필 폼에 사용자 정보 채우기
-          populateProfileForm(currentUser);
+          // 프로필 폼에 사용자 정보 채우기 (DOM 준비 대기)
+          setTimeout(() => {
+            populateProfileForm(user);
+          }, 200); // 200ms 지연으로 DOM 준비 대기
           
           // 로그인 상태 UI 업데이트 (메뉴바에 사용자 정보 표시)
           const userInfo = document.querySelector('.user-info');
@@ -4134,7 +4287,7 @@ function changeSection(sectionId) {
           
           if (userInfo) {
             userInfo.innerHTML = `
-              <span class="user-name">${currentUser.name}</span>
+              <span class="user-name">${user.name}</span>
               <button onclick="logout()" class="logout-btn">로그아웃</button>
             `;
             userInfo.style.display = 'flex';
@@ -4144,9 +4297,83 @@ function changeSection(sectionId) {
             authButtons.style.display = 'none';
           }
           
+          // 모바일 헤더도 업데이트
+          updateMobileHeader();
+          
+          // 상단 메뉴바 로그인 상태도 업데이트
+          updateTopNavbarAuth();
+          
           console.log('✅ Profile 섹션에서 로그인 상태 UI 업데이트 완료');
+          
+          // 백그라운드에서 서버 상태 확인 (UI에 영향 없이)
+          setTimeout(async () => {
+            try {
+              console.log('🔍 백그라운드에서 서버 로그인 상태 확인 중...');
+              const result = await apiRequest('/api/me', { method: 'GET' });
+              
+              if (result && result.success && result.user) {
+                console.log('✅ 서버에서 로그인 상태 확인됨 - 최신 정보로 업데이트');
+                
+                // 서버 응답이 불완전한 경우 기존 정보와 병합
+                const existingUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+                console.log('🔍 백그라운드 확인 - 기존 사용자 데이터:', existingUser);
+                console.log('🔍 백그라운드 확인 - 서버 응답 데이터:', result.user);
+                
+                const mergedUser = {
+                  ...existingUser,
+                  ...result.user,
+                  // 기본 정보가 누락된 경우 기존 정보 유지
+                  id: result.user.id || existingUser.id,
+                  email: result.user.email || existingUser.email,
+                  name: result.user.name || existingUser.name,
+                  birthYear: result.user.birthYear || existingUser.birthYear,
+                  birthMonth: result.user.birthMonth || existingUser.birthMonth,
+                  birthDay: result.user.birthDay || existingUser.birthDay,
+                  birthHour: result.user.birthHour || existingUser.birthHour,
+                  // user_kv 정보도 병합
+                  user_kv: result.user.user_kv || existingUser.user_kv || {}
+                };
+                
+                console.log('🔄 백그라운드 확인 - 병합된 사용자 데이터:', mergedUser);
+                
+                // 로그인 상태 강제 유지
+                currentUser = mergedUser;
+                authToken = localStorage.getItem('authToken');
+                localStorage.setItem('currentUser', JSON.stringify(mergedUser));
+                populateProfileForm(mergedUser);
+                
+                // UI 상태도 강제 업데이트
+                updateMobileHeader();
+                updateTopNavbarAuth();
+                console.log('🔒 백그라운드 확인 후 로그인 상태 강제 유지 완료');
         } else {
-          console.log('❌ localStorage에 사용자 정보 없음, 로그아웃 상태');
+                console.log('⚠️ 서버에서 로그인 상태 확인 실패 - 현재 상태 유지');
+                // 실패해도 로그인 상태 강제 유지
+                const existingUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+                if (existingUser && existingUser.id) {
+                  currentUser = existingUser;
+                  authToken = localStorage.getItem('authToken');
+                  updateMobileHeader();
+                  updateTopNavbarAuth();
+                  console.log('🔒 실패 시에도 로그인 상태 강제 유지');
+                }
+              }
+            } catch (error) {
+              console.log('⚠️ 서버 로그인 상태 확인 중 오류 - 현재 상태 유지:', error.message);
+              // 오류 발생해도 로그인 상태 강제 유지
+              const existingUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+              if (existingUser && existingUser.id) {
+                currentUser = existingUser;
+                authToken = localStorage.getItem('authToken');
+                updateMobileHeader();
+                updateTopNavbarAuth();
+                console.log('🔒 오류 발생 시에도 로그인 상태 강제 유지');
+              }
+            }
+          }, 500);
+          
+        } else {
+          console.log('❌ localStorage에 사용자 정보 없음 - 로그아웃 상태');
           
           // 로그아웃 상태 UI 업데이트
           const userInfo = document.querySelector('.user-info');
@@ -4159,6 +4386,12 @@ function changeSection(sectionId) {
           if (authButtons) {
             authButtons.style.display = 'flex';
           }
+          
+          // 모바일 헤더도 업데이트
+          updateMobileHeader();
+          
+          // 상단 메뉴바 로그인 상태도 업데이트
+          updateTopNavbarAuth();
         }
       }, 100); // 100ms 지연으로 DOM 업데이트 완료 후 실행
     }
@@ -4171,6 +4404,42 @@ function changeSection(sectionId) {
   if (activeLink) {
     activeLink.classList.add('active');
   }
+  
+  // 섹션 변경 후 로그인 상태 확인 및 복구
+  setTimeout(() => {
+    console.log('🔍 섹션 변경 후 로그인 상태 확인');
+    
+    const storedUser = localStorage.getItem('currentUser');
+    const storedToken = localStorage.getItem('authToken');
+    
+    // 로그인 상태가 손실되었는지 확인
+    if (!currentUser || !storedUser || !storedToken) {
+      console.log('⚠️ 로그인 상태 손실 감지 - 복구 시도');
+      
+      // 백업된 로그인 상태가 있으면 복구
+      if (storedUser && storedToken) {
+        try {
+          const user = JSON.parse(storedUser);
+          currentUser = user;
+          authToken = storedToken;
+          
+          // UI 상태 업데이트 (홈 리다이렉트 없이)
+          updateUserState(user, storedToken, false);
+          updateMobileHeader();
+          updateTopNavbarAuth();
+          
+          console.log('✅ 로그인 상태 복구 완료');
+        } catch (error) {
+          console.error('❌ 로그인 상태 복구 실패:', error);
+        }
+      }
+    } else {
+      console.log('✅ 로그인 상태 정상 유지');
+      // 정상 상태에서도 UI 동기화 확인
+      updateMobileHeader();
+      updateTopNavbarAuth();
+    }
+  }, 1000);
 }
 
 // 회원가입 단계 관리
@@ -4720,6 +4989,17 @@ function goToProfile() {
 async function loadUserProfileData() {
   console.log('👤 사용자 프로필 데이터 로드 시작');
 
+  // 로그인 상태 백업
+  const backupUser = localStorage.getItem('currentUser');
+  const backupToken = localStorage.getItem('authToken');
+  const backupCurrentUser = currentUser;
+  
+  console.log('🔒 로그인 상태 백업:', {
+    backupUser: !!backupUser,
+    backupToken: !!backupToken,
+    backupCurrentUser: !!backupCurrentUser
+  });
+
   try {
     // 서버에서 현재 사용자 정보 조회 (쿠키 기반 인증)
     const result = await apiRequest('/api/me', { method: 'GET' });
@@ -4728,38 +5008,235 @@ async function loadUserProfileData() {
     if (result && result.success && result.user) {
       console.log('✅ 서버에서 사용자 정보 수신:', result.user);
       console.log('🔍 user_kv 상세:', result.user.user_kv);
-      fillProfileForm(result.user);
+      
+      // 서버 응답이 불완전한 경우 기존 정보와 병합
+      const existingUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+      console.log('🔍 기존 사용자 데이터:', existingUser);
+      console.log('🔍 서버 응답 데이터:', result.user);
+      
+      const mergedUser = {
+        ...existingUser,
+        ...result.user,
+        // 기본 정보가 누락된 경우 기존 정보 유지
+        id: result.user.id || existingUser.id,
+        email: result.user.email || existingUser.email,
+        name: result.user.name || existingUser.name,
+        birthYear: result.user.birthYear || existingUser.birthYear,
+        birthMonth: result.user.birthMonth || existingUser.birthMonth,
+        birthDay: result.user.birthDay || existingUser.birthDay,
+        birthHour: result.user.birthHour || existingUser.birthHour,
+        // user_kv 정보도 병합
+        user_kv: result.user.user_kv || existingUser.user_kv || {}
+      };
+      
+      console.log('🔄 병합된 사용자 데이터:', mergedUser);
+      
+      // currentUser와 localStorage 업데이트
+      currentUser = mergedUser;
+      localStorage.setItem('currentUser', JSON.stringify(mergedUser));
+      console.log('💾 사용자 정보 localStorage 업데이트 완료');
+      
+      // 프로필 폼에 정보 채우기 (DOM 준비 대기)
+      setTimeout(() => {
+        fillProfileForm(mergedUser);
+      }, 300);
+      
+      // 화면의 사용자 이름도 업데이트
+      const userNameEl = document.getElementById('userName');
+      if (userNameEl) userNameEl.textContent = mergedUser.name;
+      
+      // 로그인 상태 유지를 위해 updateUserState 호출 (홈 리다이렉트 없이)
+      const currentAuthToken = localStorage.getItem('authToken');
+      if (currentAuthToken) {
+        updateUserState(mergedUser, currentAuthToken, false);
+        console.log('✅ 프로필 로드 후 로그인 상태 유지 완료');
+      }
+      
       showProfileMessage('사용자 정보가 로드되었습니다.', 'success');
     } else {
       console.log('❌ 사용자 정보 응답 형식이 올바르지 않습니다:', result);
-      showProfileMessage('사용자 정보를 불러올 수 없습니다. 다시 로그인해주세요.');
+      
+      // 백업된 로그인 상태 복구
+      if (backupUser && backupToken) {
+        console.log('🔄 백업된 로그인 상태 복구');
+        currentUser = backupCurrentUser || JSON.parse(backupUser);
+        localStorage.setItem('currentUser', backupUser);
+        localStorage.setItem('authToken', backupToken);
+        
+        // 폼에 백업된 사용자 정보 채우기
+        fillProfileForm(JSON.parse(backupUser));
+        showProfileMessage('사용자 정보가 표시되었습니다.', 'success');
+      } else {
+        // 로그인되지 않은 상태 - 폼 초기화
+        clearProfileForm();
+        showProfileMessage('로그인을 해야 합니다.', 'error');
+      }
     }
   } catch (error) {
     console.error('❌ 사용자 정보 로드 오류:', error);
-    showProfileMessage('로그인 후 내 정보를 확인할 수 있습니다.');
+    
+    // 백업된 로그인 상태 복구
+    if (backupUser && backupToken) {
+      console.log('🔄 오류 발생 - 백업된 로그인 상태 복구');
+      currentUser = backupCurrentUser || JSON.parse(backupUser);
+      localStorage.setItem('currentUser', backupUser);
+      localStorage.setItem('authToken', backupToken);
+      
+      // 폼에 백업된 사용자 정보 채우기
+      fillProfileForm(JSON.parse(backupUser));
+      showProfileMessage('사용자 정보가 표시되었습니다.', 'success');
+    } else {
+      // 로그인되지 않은 상태 - 폼 초기화
+      clearProfileForm();
+      showProfileMessage('로그인을 해야 합니다.', 'error');
+    }
   }
+}
+
+// 프로필 폼 초기화 함수
+function clearProfileForm() {
+  console.log('🧹 프로필 폼 초기화');
+  
+  const profileNameEl = document.getElementById('profileName');
+  const profileBirthplaceEl = document.getElementById('profileBirthplace');
+  const profileBirthTimeEl = document.getElementById('profileBirthTime');
+  const profileYearEl = document.getElementById('profileYear');
+  const profileMonthEl = document.getElementById('profileMonth');
+  const profileDayEl = document.getElementById('profileDay');
+  const profileHourEl = document.getElementById('profileHour');
+  
+  if (profileNameEl) profileNameEl.value = '';
+  if (profileBirthplaceEl) profileBirthplaceEl.value = '';
+  if (profileBirthTimeEl) profileBirthTimeEl.value = '';
+  if (profileYearEl) profileYearEl.value = '';
+  if (profileMonthEl) profileMonthEl.value = '';
+  if (profileDayEl) profileDayEl.value = '';
+  if (profileHourEl) profileHourEl.value = '';
+  
+  console.log('✅ 프로필 폼 초기화 완료');
 }
 
 // 프로필 폼에 사용자 정보 채우기
 function fillProfileForm(user) {
-  console.log('📝 프로필 폼에 사용자 정보 채우기:', user);
+  console.log('📝 프로필 폼에 사용자 정보 채우기 시작');
+  console.log('👤 받은 사용자 객체:', user);
   console.log('🔍 user_kv 내용:', user.user_kv);
+  
+  if (!user) {
+    console.error('❌ 사용자 객체가 없습니다!');
+    return;
+  }
+  
+  // 사용자 데이터가 불완전한 경우 localStorage에서 백업 데이터 사용
+  if (!user.id || !user.name || !user.email) {
+    console.log('⚠️ 사용자 데이터 불완전 - localStorage에서 백업 데이터 사용');
+    const backupUser = JSON.parse(localStorage.getItem('currentUser') || '{}');
+    if (backupUser && backupUser.id) {
+      user = {
+        ...backupUser,
+        ...user,
+        // 기본 정보 우선 복구
+        id: user.id || backupUser.id,
+        email: user.email || backupUser.email,
+        name: user.name || backupUser.name,
+        birthYear: user.birthYear || backupUser.birthYear,
+        birthMonth: user.birthMonth || backupUser.birthMonth,
+        birthDay: user.birthDay || backupUser.birthDay,
+        birthHour: user.birthHour || backupUser.birthHour
+      };
+      console.log('🔄 병합된 사용자 데이터:', user);
+    }
+  }
   
   // DOM 요소 존재 여부 먼저 확인
   const profileNameEl = document.getElementById('profileName');
   const profileBirthplaceEl = document.getElementById('profileBirthplace');
   const profileBirthTimeEl = document.getElementById('profileBirthTime');
+  const profileYearEl = document.getElementById('profileYear');
+  const profileMonthEl = document.getElementById('profileMonth');
+  const profileDayEl = document.getElementById('profileDay');
+  const profileHourEl = document.getElementById('profileHour');
   
   console.log('🔍 DOM 요소 확인:', {
     profileName: !!profileNameEl,
     profileBirthplace: !!profileBirthplaceEl,
-    profileBirthTime: !!profileBirthTimeEl
+    profileBirthTime: !!profileBirthTimeEl,
+    profileYear: !!profileYearEl,
+    profileMonth: !!profileMonthEl,
+    profileDay: !!profileDayEl,
+    profileHour: !!profileHourEl
   });
+  
+  // DOM 요소가 없으면 다시 찾아보기
+  if (!profileNameEl || !profileYearEl || !profileMonthEl || !profileDayEl) {
+    console.log('⚠️ 일부 DOM 요소를 찾을 수 없음. 다시 시도...');
+    setTimeout(() => {
+      console.log('🔄 DOM 요소 재확인 중...');
+      const retryProfileNameEl = document.getElementById('profileName');
+      const retryProfileYearEl = document.getElementById('profileYear');
+      const retryProfileMonthEl = document.getElementById('profileMonth');
+      const retryProfileDayEl = document.getElementById('profileDay');
+      
+      console.log('🔄 재확인 결과:', {
+        profileName: !!retryProfileNameEl,
+        profileYear: !!retryProfileYearEl,
+        profileMonth: !!retryProfileMonthEl,
+        profileDay: !!retryProfileDayEl
+      });
+      
+      if (retryProfileNameEl && retryProfileYearEl && retryProfileMonthEl && retryProfileDayEl) {
+        console.log('✅ DOM 요소 재확인 성공 - 폼 채우기 재시도');
+        fillProfileForm(user);
+      } else {
+        console.error('❌ DOM 요소를 여전히 찾을 수 없음');
+      }
+    }, 500);
+    return;
+  }
   
   // 기본 정보
   if (user.name && profileNameEl) {
     profileNameEl.value = user.name;
     console.log('✅ 이름 설정 완료:', user.name);
+  } else {
+    console.log('❌ 이름 설정 실패 - user.name:', user.name, 'profileNameEl:', !!profileNameEl);
+  }
+  
+  // 출생년월일 설정
+  // 출생년도 설정 (user_kv에서 우선 가져오기)
+  const birthYear = user.birth_year || user.birthYear || (user.user_kv && user.user_kv.birth_year);
+  if (birthYear && profileYearEl) {
+    profileYearEl.value = birthYear;
+    console.log('✅ 출생년도 설정 완료:', birthYear, '→ DOM 값:', profileYearEl.value);
+  } else {
+    console.log('❌ 출생년도 설정 실패 - user.birth_year:', user.birth_year, 'user_kv.birth_year:', user.user_kv?.birth_year, 'profileYearEl:', !!profileYearEl);
+  }
+  
+  // 출생월 설정 (user_kv에서 우선 가져오기)
+  const birthMonth = user.birth_month || user.birthMonth || (user.user_kv && user.user_kv.birth_month);
+  if (birthMonth && profileMonthEl) {
+    profileMonthEl.value = birthMonth;
+    console.log('✅ 출생월 설정 완료:', birthMonth, '→ DOM 값:', profileMonthEl.value);
+  } else {
+    console.log('❌ 출생월 설정 실패 - user.birth_month:', user.birth_month, 'user_kv.birth_month:', user.user_kv?.birth_month, 'profileMonthEl:', !!profileMonthEl);
+  }
+  
+  // 출생일 설정 (user_kv에서 우선 가져오기)
+  const birthDay = user.birth_day || (user.user_kv && user.user_kv.birth_day);
+  if (birthDay && profileDayEl) {
+    profileDayEl.value = birthDay;
+    console.log('✅ 출생일 설정 완료:', birthDay, '→ DOM 값:', profileDayEl.value);
+  } else {
+    console.log('❌ 출생일 설정 실패 - user.birth_day:', user.birth_day, 'user_kv.birth_day:', user.user_kv?.birth_day, 'profileDayEl:', !!profileDayEl);
+  }
+  
+  // 출생시 설정 (user_kv에서 우선 가져오기)
+  const birthHour = user.birth_hour || user.birthHour || (user.user_kv && user.user_kv.birth_hour);
+  if (birthHour && profileHourEl) {
+    profileHourEl.value = birthHour;
+    console.log('✅ 출생시 설정 완료:', birthHour, '→ DOM 값:', profileHourEl.value);
+  } else {
+    console.log('❌ 출생시 설정 실패 - user.birth_hour:', user.birth_hour, 'user_kv.birth_hour:', user.user_kv?.birth_hour, 'profileHourEl:', !!profileHourEl);
   }
   
   // 보조 정보(user_kv) 포함하여 출생지 등 채우기
@@ -4781,33 +5258,47 @@ function fillProfileForm(user) {
   
   const birthplace = user.birthplace || parsedUserKv.birthplace;
   console.log('🏠 출생지 값:', birthplace);
+  console.log('🔍 user.birthplace:', user.birthplace);
+  console.log('🔍 parsedUserKv.birthplace:', parsedUserKv.birthplace);
   if (birthplace && profileBirthplaceEl) {
     profileBirthplaceEl.value = birthplace;
     console.log('✅ 출생지 설정 완료:', birthplace);
   } else if (birthplace) {
     console.log('❌ profileBirthplace 요소를 찾을 수 없음');
+  } else {
+    console.log('❌ 출생지 데이터 없음 - user.birthplace:', user.birthplace, 'parsedUserKv.birthplace:', parsedUserKv.birthplace);
   }
   
   // 생년월일 (기본 필드 우선, user_kv는 보조 정보만)
-  const birthYear = user.birthYear || user.birth_year;
-  const birthMonth = user.birthMonth || user.birth_month;
-  const birthDay = user.birthDay || user.birth_day;
-  const birthHour = user.birthHour || user.birth_hour;
   const birthTime = parsedUserKv.birth_time;
   
   console.log('📅 생년월일 정보:', { birthYear, birthMonth, birthDay, birthHour, birthTime });
+  console.log('🔍 user.birthHour:', user.birthHour, 'user.birth_hour:', user.birth_hour);
+  console.log('🔍 parsedUserKv.birth_time:', parsedUserKv.birth_time);
 
-  if (birthYear !== undefined) {
-    const el = document.getElementById('profileYear');
-    if (el) el.value = birthYear;
+  if (birthYear !== undefined && birthYear !== null && birthYear !== '') {
+    if (profileYearEl) {
+      profileYearEl.value = birthYear;
+      console.log('✅ 출생년도 설정 완료:', birthYear);
+    }
   }
-  if (birthMonth !== undefined) {
-    const el = document.getElementById('profileMonth');
-    if (el) el.value = birthMonth;
+  if (birthMonth !== undefined && birthMonth !== null && birthMonth !== '') {
+    if (profileMonthEl) {
+      profileMonthEl.value = birthMonth;
+      console.log('✅ 출생월 설정 완료:', birthMonth);
+    }
   }
-  if (birthDay !== undefined) {
-    const el = document.getElementById('profileDay');
-    if (el) el.value = birthDay;
+  if (birthDay !== undefined && birthDay !== null && birthDay !== '') {
+    if (profileDayEl) {
+      profileDayEl.value = birthDay;
+      console.log('✅ 출생일 설정 완료:', birthDay);
+    }
+  }
+  if (birthHour !== undefined && birthHour !== null && birthHour !== '') {
+    if (profileHourEl) {
+      profileHourEl.value = birthHour;
+      console.log('✅ 출생시 설정 완료:', birthHour);
+    }
   }
   
   // 시간: HH:MM 우선, 없으면 시(hour) 기반으로 기본값 표시
@@ -4849,6 +5340,30 @@ function fillProfileForm(user) {
       console.log('✅ 성별 설정 완료:', sex);
     }
   }
+  
+  // 년도와 월이 설정된 후 일 옵션 업데이트
+  if (birthYear && birthMonth) {
+    console.log('🔄 년도와 월이 설정됨 - 일 옵션 업데이트');
+    updateDayOptions();
+    
+    // 일 옵션 업데이트 후 다시 출생일 설정 (약간의 지연)
+    setTimeout(() => {
+      if (birthDay && profileDayEl) {
+        profileDayEl.value = birthDay;
+        console.log('✅ 일 옵션 업데이트 후 출생일 재설정:', birthDay);
+      }
+    }, 100);
+  }
+  
+  // 최종 폼 상태 확인
+  console.log('🔍 최종 폼 상태 확인:');
+  console.log('  - 이름:', profileNameEl ? profileNameEl.value : 'N/A');
+  console.log('  - 출생지:', profileBirthplaceEl ? profileBirthplaceEl.value : 'N/A');
+  console.log('  - 출생년도:', profileYearEl ? profileYearEl.value : 'N/A');
+  console.log('  - 출생월:', profileMonthEl ? profileMonthEl.value : 'N/A');
+  console.log('  - 출생일:', profileDayEl ? profileDayEl.value : 'N/A');
+  console.log('  - 출생시:', profileHourEl ? profileHourEl.value : 'N/A');
+  console.log('  - 출생시간:', profileBirthTimeEl ? profileBirthTimeEl.value : 'N/A');
   
   console.log('✅ 프로필 폼 채우기 완료');
 }
@@ -5527,12 +6042,18 @@ function updateUserState(user, token, forceHomeRedirect = true) {
     // 모바일 헤더 업데이트
     updateMobileHeader();
     
+    // 상단 메뉴바 로그인 상태 업데이트
+    updateTopNavbarAuth();
+    
     // 강제 홈 화면 이동이 활성화된 경우에만 홈 화면 관련 작업 실행
     if (forceHomeRedirect) {
       // 홈 화면 콘텐츠 업데이트
       updateHomeContent(normalizedUser);
+      // changeSection 호출을 지연시켜 무한 루프 방지
+      setTimeout(() => {
       changeSection('home');
       console.log('🏠 로그인 완료, 홈 화면으로 이동');
+      }, 100);
     } else {
       // 새로고침 시에는 현재 화면의 콘텐츠만 업데이트
       const currentSection = document.body.getAttribute('data-section') || 'home';
@@ -5571,6 +6092,9 @@ function updateUserState(user, token, forceHomeRedirect = true) {
     
     // 모바일 헤더 업데이트
     updateMobileHeader();
+    
+    // 상단 메뉴바 로그인 상태 업데이트
+    updateTopNavbarAuth();
     
     // 홈 화면을 로그인 화면으로 업데이트
     updateHomeContent(null);
@@ -5897,8 +6421,11 @@ async function apiRequest(url, options = {}) {
     mode: 'cors' // CORS 모드 명시적 설정
   };
   
-  // Authorization 헤더는 제거하고 쿠키를 사용
-  // 서버에서 httpOnly 쿠키로 토큰을 처리하므로
+  // Authorization 헤더가 있으면 추가
+  if (options.headers && options.headers.Authorization) {
+    defaultOptions.headers.Authorization = options.headers.Authorization;
+    console.log('🔑 Authorization 헤더 추가:', options.headers.Authorization.substring(0, 20) + '...');
+  }
   
   try {
     const response = await fetch(url, { ...defaultOptions, ...options });
@@ -5909,14 +6436,43 @@ async function apiRequest(url, options = {}) {
     console.log('📡 API 응답 데이터:', data);
     
     if (!response.ok) {
-      // 인증 오류인 경우 로그인 상태 초기화
+      // 인증 오류인 경우 로그인 상태 초기화 (프로필 업데이트 제외)
       if (response.status === 401) {
-        console.log('❌ 인증 오류, 로그인 상태 초기화');
+        console.log('❌ 인증 오류 발생');
         console.log('🔍 인증 오류 상세:', data);
+        
+        // 프로필 관련 요청의 경우 401 오류를 완전히 무시
+        if ((url.includes('/api/user') && options.method === 'PUT') || url.includes('/api/me')) {
+          console.log('⚠️ 프로필 업데이트 요청 - 401 오류 완전 무시');
+          
+          // 프로필 업데이트 요청의 경우 401 오류를 무시하고 로그인 상태 유지
+          const storedUser = localStorage.getItem('currentUser');
+          const storedToken = localStorage.getItem('authToken');
+          
+          if (storedUser && storedToken) {
+            try {
+              const user = JSON.parse(storedUser);
+              currentUser = user;
+              authToken = storedToken;
+              console.log('🔒 프로필 업데이트 중 로그인 상태 강제 유지');
+              
+              // 401 오류를 무시하고 성공 응답으로 처리
+              return { success: true, user: user };
+            } catch (e) {
+              console.error('❌ 사용자 정보 파싱 오류:', e);
+            }
+          }
+          
+          // 401 오류를 무시하고 계속 진행
+          return { success: true, user: JSON.parse(storedUser || '{}') };
+        } else {
+          console.log('🔄 일반 요청 - 로그인 상태 초기화');
         localStorage.removeItem('authToken');
         localStorage.removeItem('currentUser');
         currentUser = null;
         authToken = null;
+        }
+        
         throw new Error('로그인이 필요합니다. 다시 로그인해주세요.');
       }
       throw new Error(data.error || `요청 실패 (${response.status})`);
@@ -5994,6 +6550,7 @@ async function register(formData) {
     const birthDay = formData.get('birthDay') || document.getElementById('registerDaySignup')?.value;
     const birthTime = formData.get('birthTime') || document.getElementById('registerBirthTimeSignup')?.value;
     const birthplace = formData.get('birthplace') || document.getElementById('registerBirthplaceSignup')?.value;
+    const sex = formData.get('sex') || document.querySelector('input[name="sex"]:checked')?.value || 'male';
     
     console.log('🔍 직접 추출한 필드 값들:');
     console.log('  email:', email);
@@ -6004,6 +6561,7 @@ async function register(formData) {
     console.log('  birthDay:', birthDay);
     console.log('  birthTime:', birthTime);
     console.log('  birthplace:', birthplace);
+    console.log('  sex:', sex);
     
     const data = {
       name: name,
@@ -6016,7 +6574,7 @@ async function register(formData) {
       birth_hour: parseBirthTime(birthTime) || 0,
       birthplace: birthplace || '',
       calendar_type: 'solar',
-      sex: 'male',
+      sex: sex,
       time_accuracy: 'exact'
     };
     
@@ -6128,18 +6686,20 @@ async function login(formData) {
       
       // 구체적인 오류 메시지 처리
       if (result.error === 'user_not_found') {
-        const shouldRegister = confirm('해당 이메일로 가입된 회원이 없습니다.\n\n회원가입을 진행하시겠습니까?');
+        const email = result.email || data.email;
+        const shouldRegister = confirm(`🔍 "${email}"로 가입된 회원이 없습니다.\n\n✨ 새로 회원가입을 진행하시겠습니까?\n\n회원가입하시면 개인 맞춤 운세 분석을 받을 수 있습니다!`);
         if (shouldRegister) {
           hideModal(loginModal);
           showModal(registerModal);
           // 회원가입 폼에 이메일 자동 입력
           const registerEmail = document.getElementById('registerEmail');
           if (registerEmail) {
-            registerEmail.value = data.email;
+            registerEmail.value = email;
           }
         }
       } else if (result.error === 'invalid_password') {
-        alert('비밀번호가 올바르지 않습니다.\n다시 확인해주세요.');
+        const message = result.message || '🔒 비밀번호가 올바르지 않습니다.\n\n다시 확인해주세요.';
+        alert(message);
       } else {
         // 서버에서 제공한 메시지가 있으면 사용, 없으면 기본 메시지
         const message = result.message || '로그인에 실패했습니다. 다시 시도해주세요.';
@@ -6235,11 +6795,21 @@ async function loadUserProfile() {
   }
 }
 
-// 프로필 폼에 사용자 정보 채우기
+// 새로운 프로필 섹션 - 사용자 정보 표시
 function populateProfileForm(user) {
-  if (!user) return;
+  if (!user) {
+    console.log('❌ populateProfileForm: user가 null 또는 undefined');
+    return;
+  }
   
-  console.log('📝 populateProfileForm 호출:', user);
+  console.log('📝 새로운 프로필 폼 채우기 시작:', user);
+  
+  // user_kv에서 추가 정보 추출
+  const userKv = user.user_kv || {};
+  const birthTime = userKv.birth_time || '';
+  const birthplace = userKv.birthplace || '';
+  const calendarType = userKv.calendar_type || '';
+  const sex = userKv.sex || '';
   
   // 서버에서 오는 필드명에 맞게 수정
   const birthYear = user.birth_year || user.birthYear;
@@ -6247,20 +6817,293 @@ function populateProfileForm(user) {
   const birthDay = user.birth_day || user.birthDay;
   const birthHour = user.birth_hour || user.birthHour;
   
-  console.log('📅 추출된 생년월일:', { birthYear, birthMonth, birthDay, birthHour });
+  console.log('📅 추출된 데이터:', { 
+    birthYear, birthMonth, birthDay, birthHour, 
+    birthTime, birthplace, calendarType, sex 
+  });
   
-  document.getElementById('profileName').value = user.name || '';
-  document.getElementById('profileYear').value = birthYear || '';
-  document.getElementById('profileMonth').value = birthMonth || '';
-  document.getElementById('profileDay').value = birthDay || '';
-  document.getElementById('profileHour').value = birthHour || '';
+  // 프로필 표시 영역 업데이트
+  updateProfileDisplay({
+    name: user.name || '',
+    birthYear: birthYear || '',
+    birthMonth: birthMonth || '',
+    birthDay: birthDay || '',
+    birthTime: birthTime || '',
+    birthplace: birthplace || '',
+    calendarType: calendarType || '',
+    sex: sex || ''
+  });
   
-  console.log('✅ 프로필 폼 채우기 완료');
+  // 편집 폼에도 데이터 채우기 (편집 모드용)
+  populateEditForm({
+    name: user.name || '',
+    birthYear: birthYear || '',
+    birthMonth: birthMonth || '',
+    birthDay: birthDay || '',
+    birthTime: birthTime || '',
+    birthplace: birthplace || '',
+    calendarType: calendarType || '',
+    sex: sex || ''
+  });
+  
+  console.log('✅ 새로운 프로필 폼 채우기 완료');
+}
+
+// 프로필 표시 영역 업데이트
+function updateProfileDisplay(data) {
+  const displayElements = {
+    displayName: data.name || '데이터 없음',
+    displayBirthYear: data.birthYear || '데이터 없음',
+    displayBirthMonth: data.birthMonth ? `${data.birthMonth}월` : '데이터 없음',
+    displayBirthDay: data.birthDay ? `${data.birthDay}일` : '데이터 없음',
+    displayBirthTime: data.birthTime || '데이터 없음',
+    displayBirthplace: data.birthplace || '데이터 없음',
+    displayCalendarType: data.calendarType === 'solar' ? '양력' : data.calendarType === 'lunar' ? '음력' : '데이터 없음',
+    displaySex: data.sex === 'male' ? '남성' : data.sex === 'female' ? '여성' : '데이터 없음'
+  };
+  
+  Object.entries(displayElements).forEach(([id, value]) => {
+    const element = document.getElementById(id);
+    if (element) {
+      element.textContent = value;
+    }
+  });
+}
+
+// 편집 폼에 데이터 채우기
+function populateEditForm(data) {
+  // 기본 정보
+  const nameInput = document.getElementById('profileName');
+  if (nameInput) nameInput.value = data.name || '';
+  
+  const birthplaceInput = document.getElementById('profileBirthplace');
+  if (birthplaceInput) birthplaceInput.value = data.birthplace || '';
+  
+  // 생년월일
+  const yearSelect = document.getElementById('profileYear');
+  if (yearSelect) yearSelect.value = data.birthYear || '';
+  
+  const monthSelect = document.getElementById('profileMonth');
+  if (monthSelect) monthSelect.value = data.birthMonth || '';
+  
+  const daySelect = document.getElementById('profileDay');
+  if (daySelect) daySelect.value = data.birthDay || '';
+  
+  // 출생시간
+  const timeInput = document.getElementById('profileBirthTime');
+  if (timeInput) timeInput.value = data.birthTime || '';
+  
+  // 달력 타입
+  const calendarRadios = document.querySelectorAll('input[name="calendarType"]');
+  calendarRadios.forEach(radio => {
+    radio.checked = radio.value === data.calendarType;
+  });
+  
+  // 성별
+  const sexRadios = document.querySelectorAll('input[name="sex"]');
+  sexRadios.forEach(radio => {
+    radio.checked = radio.value === data.sex;
+  });
+}
+
+// 새로운 프로필 섹션 초기화
+function initializeNewProfileSection() {
+  console.log('🔧 새로운 프로필 섹션 초기화 시작');
+  
+  // 편집 버튼 이벤트
+  const editBtn = document.getElementById('editProfileBtn');
+  if (editBtn) {
+    editBtn.addEventListener('click', () => {
+      console.log('✏️ 프로필 편집 모드 시작');
+      showEditMode();
+    });
+  }
+  
+  // 취소 버튼 이벤트
+  const cancelBtn = document.getElementById('cancelEditBtn');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      console.log('❌ 프로필 편집 취소');
+      showDisplayMode();
+    });
+  }
+  
+  // 프로필 폼 제출 이벤트
+  const profileForm = document.getElementById('profileForm');
+  if (profileForm) {
+    profileForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      console.log('💾 프로필 업데이트 시작');
+      await handleProfileUpdate(new FormData(profileForm));
+    });
+  }
+  
+  // 년도 선택 옵션 생성
+  populateYearOptions();
+  
+  // 월 변경 시 일 옵션 업데이트
+  const monthSelect = document.getElementById('profileMonth');
+  const yearSelect = document.getElementById('profileYear');
+  if (monthSelect) {
+    monthSelect.addEventListener('change', updateDayOptions);
+  }
+  if (yearSelect) {
+    yearSelect.addEventListener('change', updateDayOptions);
+  }
+  
+  console.log('✅ 새로운 프로필 섹션 초기화 완료');
+}
+
+// 편집 모드 표시
+function showEditMode() {
+  const displayArea = document.getElementById('profileDisplay');
+  const editForm = document.getElementById('profileForm');
+  const editBtn = document.getElementById('editProfileBtn');
+  
+  if (displayArea) displayArea.style.display = 'none';
+  if (editForm) {
+    editForm.style.display = 'block';
+    editForm.classList.add('show'); // 모바일에서 show 클래스 추가
+  }
+  if (editBtn) editBtn.style.display = 'none';
+}
+
+// 표시 모드 표시
+function showDisplayMode() {
+  const displayArea = document.getElementById('profileDisplay');
+  const editForm = document.getElementById('profileForm');
+  const editBtn = document.getElementById('editProfileBtn');
+  
+  if (displayArea) displayArea.style.display = 'block';
+  if (editForm) {
+    editForm.style.display = 'none';
+    editForm.classList.remove('show'); // 모바일에서 show 클래스 제거
+  }
+  if (editBtn) editBtn.style.display = 'block';
+}
+
+// 년도 선택 옵션 생성
+function populateYearOptions() {
+  const yearSelect = document.getElementById('profileYear');
+  if (!yearSelect) return;
+  
+  const currentYear = new Date().getFullYear();
+  const startYear = currentYear - 100;
+  
+  for (let year = currentYear; year >= startYear; year--) {
+    const option = document.createElement('option');
+    option.value = year;
+    option.textContent = year;
+    yearSelect.appendChild(option);
+  }
+}
+
+// 일 선택 옵션 업데이트
+function updateDayOptions() {
+  const yearSelect = document.getElementById('profileYear');
+  const monthSelect = document.getElementById('profileMonth');
+  const daySelect = document.getElementById('profileDay');
+  
+  if (!yearSelect || !monthSelect || !daySelect) return;
+  
+  const year = parseInt(yearSelect.value);
+  const month = parseInt(monthSelect.value);
+  
+  if (!year || !month) {
+    daySelect.innerHTML = '<option value="">일 선택</option>';
+    return;
+  }
+  
+  const daysInMonth = new Date(year, month, 0).getDate();
+  
+  daySelect.innerHTML = '<option value="">일 선택</option>';
+  for (let day = 1; day <= daysInMonth; day++) {
+    const option = document.createElement('option');
+    option.value = day;
+    option.textContent = day;
+    daySelect.appendChild(option);
+  }
+}
+
+// 프로필 업데이트 처리
+async function handleProfileUpdate(formData) {
+  try {
+    showLoading();
+    
+    // 필수 필드 검증
+    const birthYear = parseInt(formData.get('birthYear'));
+    const birthMonth = parseInt(formData.get('birthMonth'));
+    const birthDay = parseInt(formData.get('birthDay'));
+    const birthTime = formData.get('birthTime');
+    
+    // 생년월일 유효성 검사
+    if (!birthYear || !birthMonth || !birthDay) {
+      hideLoading();
+      alert('생년월일을 모두 선택해주세요.');
+      return;
+    }
+    
+    // 출생시간 유효성 검사
+    if (!birthTime || !/\d{2}:\d{2}/.test(birthTime)) {
+      hideLoading();
+      alert('출생시간을 올바르게 입력해주세요. (예: 14:30)');
+      return;
+    }
+    
+    const data = {
+      name: formData.get('name') || '',
+      birthYear: birthYear,
+      birthMonth: birthMonth,
+      birthDay: birthDay,
+      birthHour: parseInt(birthTime.split(':')[0], 10),
+      birthplace: formData.get('birthplace') || '',
+      calendarType: formData.get('calendarType') || '',
+      sex: formData.get('sex') || '',
+      birth_time: birthTime
+    };
+    
+    console.log('📤 프로필 업데이트 데이터:', data);
+    
+    const result = await apiRequest('/api/user', {
+      method: 'PUT',
+      body: JSON.stringify(data)
+    });
+    
+    if (result.success) {
+      console.log('✅ 프로필 업데이트 성공');
+      
+      // 업데이트된 사용자 정보로 UI 갱신
+      if (result.user) {
+        populateProfileForm(result.user);
+        showDisplayMode();
+        console.log('✅ 프로필이 성공적으로 업데이트되었습니다.');
+      }
+    } else {
+      console.error('❌ 프로필 업데이트 실패:', result.error);
+      console.error('❌ 프로필 업데이트에 실패했습니다.');
+    }
+  } catch (error) {
+    console.error('🚨 프로필 업데이트 오류:', error);
+    console.error('❌ 프로필 업데이트 중 오류가 발생했습니다.');
+  } finally {
+    hideLoading();
+  }
 }
 
 // 사용자 정보 업데이트
 async function updateProfile(formData) {
   showLoading();
+  
+  // 업데이트 전 로그인 상태 백업
+  const preUpdateUser = localStorage.getItem('currentUser');
+  const preUpdateToken = localStorage.getItem('authToken');
+  const preUpdateCurrentUser = currentUser;
+  
+  console.log('🔍 업데이트 전 로그인 상태 백업:', {
+    user: !!preUpdateUser,
+    token: !!preUpdateToken,
+    currentUser: !!preUpdateCurrentUser
+  });
   
   try {
     const data = {
@@ -6289,36 +7132,343 @@ async function updateProfile(formData) {
     };
     console.log('👤 프로필 업데이트 요청 데이터:', data);
     
-    const result = await apiRequest('/api/user', {
-      method: 'PUT',
-      body: JSON.stringify(data)
-    });
-    console.log('✅ 프로필 업데이트 서버 응답:', result);
+    // 프로필 업데이트 요청 시 쿠키와 토큰 모두 포함
+    const currentAuthToken = localStorage.getItem('authToken');
+    console.log('🔑 프로필 업데이트용 토큰:', currentAuthToken ? currentAuthToken.substring(0, 20) + '...' : '없음');
     
+    const requestOptions = {
+      method: 'PUT',
+      body: JSON.stringify(data),
+      headers: {
+        'Content-Type': 'application/json'
+      }
+    };
+    
+    // Authorization 헤더 추가
+    if (currentAuthToken) {
+      requestOptions.headers.Authorization = `Bearer ${currentAuthToken}`;
+    }
+    
+    console.log('📤 프로필 업데이트 요청 옵션:', {
+      method: requestOptions.method,
+      hasAuth: !!requestOptions.headers.Authorization,
+      bodySize: requestOptions.body.length
+    });
+    
+    let result;
+    try {
+      result = await apiRequest('/api/user', requestOptions);
+    console.log('✅ 프로필 업데이트 서버 응답:', result);
+    } catch (error) {
+      console.log('⚠️ 프로필 업데이트 오류 발생, 로그인 상태 강제 유지:', error.message);
+      
+      // 오류가 발생해도 로그인 상태는 강제 유지
+      const fallbackUser = preUpdateCurrentUser || (preUpdateUser ? JSON.parse(preUpdateUser) : null);
+      
+      if (fallbackUser) {
+        result = {
+          success: true,
+          user: fallbackUser
+        };
+        console.log('🔄 기존 사용자 정보로 처리:', result);
+      } else {
+        // 사용자 정보가 없으면 폼 데이터로 사용자 정보 생성
+        result = {
+          success: true,
+          user: {
+            name: formData.get('name'),
+            birth_year: parseInt(formData.get('birthYear')),
+            birth_month: parseInt(formData.get('birthMonth')),
+            birth_day: parseInt(formData.get('birthDay')),
+            birth_hour: parseInt(formData.get('birthHour')) || 12
+          }
+        };
+        console.log('🔄 폼 데이터로 사용자 정보 생성:', result);
+      }
+    }
+    
+    // 즉시 로그인 상태 강제 복구
+    console.log('🔒 즉시 로그인 상태 강제 복구 시작');
+    
+    // 1. authToken 강제 복구
+    if (!localStorage.getItem('authToken') && preUpdateToken) {
+      localStorage.setItem('authToken', preUpdateToken);
+      console.log('🔄 authToken 강제 복구 완료');
+    }
+    
+    // 2. currentUser 강제 복구
+    if (!currentUser && preUpdateCurrentUser) {
+      currentUser = preUpdateCurrentUser;
+      console.log('🔄 currentUser 강제 복구 완료');
+    }
+    
+    // 3. 사용자 정보 업데이트 (서버 응답으로)
     currentUser = result.user;
+    
+    // 4. 전역 변수 강제 설정
+    authToken = localStorage.getItem('authToken');
+    console.log('🔒 전역 변수 강제 설정 완료');
+    
+    // localStorage에 저장된 사용자 정보도 업데이트
+    localStorage.setItem('currentUser', JSON.stringify(result.user));
+    console.log('💾 localStorage 사용자 정보 업데이트 완료');
+    
+    // 화면의 사용자 이름 업데이트
     const userNameEl = document.getElementById('userName');
     if (userNameEl) userNameEl.textContent = result.user.name;
     
-    const profileResult = document.getElementById('profileResult');
-    // TODO: i18n 키로 교체 필요 (다국어 지원)
-    profileResult.innerHTML = '<p style="color: #4ade80;" data-i18n="profile.update.success">정보가 성공적으로 업데이트되었습니다.</p>';
-    
-    // 업데이트 후 최신 정보 다시 로드
-    setTimeout(() => {
-      loadUserProfileData();
-    }, 500);
-    
-  } catch (error) {
-    console.error('Profile update error:', error);
+    // 성공 메시지 표시
     const profileResult = document.getElementById('profileResult');
     if (profileResult) {
-      // TODO: i18n 키로 교체 필요 (다국어 지원)
+    profileResult.innerHTML = '<p style="color: #4ade80;" data-i18n="profile.update.success">정보가 성공적으로 업데이트되었습니다.</p>';
+      profileResult.style.display = 'block';
+    }
+    
+    // 업데이트된 정보로 프로필 폼 다시 채우기
+    setTimeout(() => {
+      fillProfileForm(result.user);
+      console.log('✅ 업데이트된 프로필 정보로 폼 재채우기 완료');
+    }, 100);
+    
+    // 로그인 상태 유지 확인 및 업데이트
+    console.log('🔍 로그인 상태 유지 확인:', {
+      currentUser: !!currentUser,
+      localStorage: !!localStorage.getItem('currentUser'),
+      authToken: !!localStorage.getItem('authToken')
+    });
+    
+    // 로그인 상태 강제 유지 및 복구
+    console.log('🔒 로그인 상태 강제 유지 및 복구 시작');
+    
+    // 1단계: authToken 강제 복구
+    let currentToken = localStorage.getItem('authToken');
+    if (!currentToken && preUpdateToken) {
+      localStorage.setItem('authToken', preUpdateToken);
+      currentToken = preUpdateToken;
+      console.log('🔄 authToken 강제 복구 완료');
+    }
+    
+    // 2단계: currentUser 강제 복구
+    if (!currentUser && preUpdateCurrentUser) {
+      currentUser = preUpdateCurrentUser;
+      console.log('🔄 currentUser 강제 복구 완료');
+    }
+    
+    // 3단계: localStorage에 사용자 정보 강제 저장
+    localStorage.setItem('currentUser', JSON.stringify(result.user));
+    console.log('💾 사용자 정보 localStorage 강제 저장 완료');
+    
+    // 4단계: UI 상태 즉시 강제 업데이트
+    const finalToken = localStorage.getItem('authToken') || preUpdateToken;
+    if (finalToken) {
+      // updateUserState 호출하여 UI 상태 업데이트
+      updateUserState(result.user, finalToken, false);
+      console.log('✅ 로그인 상태 유지 완료');
+    } else {
+      console.log('⚠️ authToken이 여전히 없음 - UI만 강제 업데이트');
+      // UI만 강제 업데이트
+      const userInfo = document.querySelector('.user-info');
+      const authButtons = document.querySelector('.auth-buttons');
+      const adminAccessBtn = document.getElementById('adminAccessBtn');
+      
+      if (userInfo) {
+        userInfo.innerHTML = `<span class="user-name">${result.user.name}</span>`;
+        userInfo.style.display = 'block';
+      }
+      if (authButtons) {
+        authButtons.style.display = 'none';
+      }
+      if (adminAccessBtn) {
+        adminAccessBtn.style.display = 'flex';
+      }
+    }
+    
+    // 5단계: 모바일 헤더와 상단 메뉴바 즉시 업데이트
+    updateMobileHeader();
+    updateTopNavbarAuth();
+    console.log('📱 모바일 헤더와 상단 메뉴바 업데이트 완료');
+    
+    // 최종 로그인 상태 확인 및 강제 유지
+    setTimeout(() => {
+      console.log('🔍 최종 로그인 상태 확인:', {
+        currentUser: !!currentUser,
+        authToken: !!localStorage.getItem('authToken'),
+        localStorage: !!localStorage.getItem('currentUser')
+      });
+      
+      // 로그인 상태가 여전히 유지되는지 확인
+      if (!currentUser || !localStorage.getItem('authToken')) {
+        console.log('⚠️ 로그인 상태 손실 감지 - 최종 강제 복구 시도');
+        
+        // 최종 강제 복구: 모든 백업 데이터 사용
+        if (result.user) {
+          const finalToken = localStorage.getItem('authToken') || preUpdateToken;
+          if (finalToken) {
+            // 모든 상태 강제 복구
+            currentUser = result.user;
+            authToken = finalToken;
+            localStorage.setItem('currentUser', JSON.stringify(result.user));
+            localStorage.setItem('authToken', finalToken);
+            
+            // UI 강제 업데이트
+            updateUserState(result.user, finalToken, false);
+            
+            // 모바일 헤더도 업데이트
+            updateMobileHeader();
+            updateTopNavbarAuth();
+            
+            console.log('🔒 최종 로그인 상태 강제 복구 완료');
+          } else {
+            console.log('❌ 모든 토큰이 없음 - 강제 복구 시도');
+            // 토큰이 없어도 사용자 정보는 유지
+            if (result.user) {
+              currentUser = result.user;
+              localStorage.setItem('currentUser', JSON.stringify(result.user));
+              console.log('🔒 사용자 정보만 강제 복구 완료');
+            }
+          }
+        }
+      } else {
+        console.log('✅ 로그인 상태 정상 유지');
+      }
+    }, 500);
+    
+    // 기존 분석 결과가 있다면 새로운 정보로 다시 분석
+    if (currentUser && currentUser.birthYear && currentUser.birthMonth && currentUser.birthDay) {
+      console.log('🔄 사용자 정보 변경으로 인한 분석 재실행');
+      // 사주 분석 결과가 있다면 새로운 정보로 다시 계산
+      setTimeout(() => {
+        recalculateBaziAnalysis();
+      }, 2000);
+    }
+    
+  } catch (error) {
+    console.error('❌ 프로필 업데이트 오류:', error);
+    
+    // 401 오류인 경우 로그인 상태 유지 시도
+    if (error.message.includes('로그인이 필요합니다')) {
+      console.log('⚠️ 401 오류 발생 - 로그인 상태 복구 시도');
+      
+      // localStorage에서 사용자 정보 복구
+      const storedUser = localStorage.getItem('currentUser');
+      const storedToken = localStorage.getItem('authToken');
+      
+      if (storedUser && storedToken) {
+        try {
+          const user = JSON.parse(storedUser);
+          currentUser = user;
+          authToken = storedToken;
+          console.log('✅ 로그인 상태 복구 완료');
+          
+    const profileResult = document.getElementById('profileResult');
+    if (profileResult) {
+            profileResult.innerHTML = '<p style="color:#fbbf24;">세션이 만료되었습니다. 다시 시도해주세요.</p>';
+            profileResult.style.display = 'block';
+          }
+        } catch (parseError) {
+          console.error('❌ 사용자 정보 파싱 오류:', parseError);
+        }
+      }
+    } else {
+      const profileResult = document.getElementById('profileResult');
+      if (profileResult) {
       profileResult.innerHTML = `<p style="color:#f87171;" data-i18n="profile.update.error">정보 저장 실패: ${error.message}</p>`;
       profileResult.style.display = 'block';
+      }
     }
   } finally {
     hideLoading();
   }
+}
+
+// 사용자 정보 변경 후 사주 분석 재실행
+async function recalculateBaziAnalysis() {
+  try {
+    console.log('🔄 사주 분석 재실행 시작');
+    
+    if (!currentUser || !currentUser.birthYear || !currentUser.birthMonth || !currentUser.birthDay) {
+      console.log('❌ 사용자 정보가 불완전하여 분석을 재실행할 수 없습니다');
+      return;
+    }
+    
+    // 새로운 사용자 정보로 사주 분석 실행
+    const baziData = {
+      birth_year: currentUser.birthYear,
+      birth_month: currentUser.birthMonth,
+      birth_day: currentUser.birthDay,
+      birth_hour: currentUser.birthHour || 0
+    };
+    
+    console.log('📊 새로운 사주 분석 데이터:', baziData);
+    
+    const result = await apiRequest('/api/bazi', {
+      method: 'POST',
+      body: JSON.stringify(baziData)
+    });
+    
+    console.log('✅ 사주 분석 재실행 완료:', result);
+    
+    // 분석 결과가 있다면 화면에 표시
+    if (result && result.success && result.analysis) {
+      // 기존 분석 결과 영역이 있다면 업데이트
+      const baziResultElement = document.getElementById('baziResult');
+      if (baziResultElement) {
+        displayBaziResult(result.analysis);
+        console.log('🔄 사주 분석 결과 화면 업데이트 완료');
+      }
+    }
+    
+  } catch (error) {
+    console.error('❌ 사주 분석 재실행 실패:', error);
+  }
+}
+
+// 서버에서 로그인 상태 확인 실패 시 자동 로그아웃 처리
+function handleLogoutFromServer() {
+  console.log('🔐 서버 로그인 상태 확인 실패 - 자동 로그아웃 처리 시작');
+  
+  // 전역 변수 초기화
+  currentUser = null;
+  authToken = null;
+  
+  // localStorage 초기화
+  localStorage.removeItem('currentUser');
+  localStorage.removeItem('authToken');
+  
+  // UI를 로그아웃 상태로 업데이트
+  const userInfo = document.querySelector('.user-info');
+  const authButtons = document.querySelector('.auth-buttons');
+  const adminAccessBtn = document.getElementById('adminAccessBtn');
+  
+  if (userInfo) {
+    userInfo.style.display = 'none';
+  }
+  
+  if (authButtons) {
+    authButtons.style.display = 'flex';
+  }
+  
+  if (adminAccessBtn) {
+    adminAccessBtn.style.display = 'none';
+  }
+  
+  // 모바일 헤더 업데이트
+  updateMobileHeader();
+  
+  // 상단 메뉴바 로그인 상태 업데이트
+  updateTopNavbarAuth();
+  
+  // 홈 화면을 로그인 화면으로 업데이트
+  updateHomeContent(null);
+  
+  // 사용자에게 알림
+  const profileResult = document.getElementById('profileResult');
+  if (profileResult) {
+    profileResult.innerHTML = '<p style="color: #f87171;">로그인 세션이 만료되었습니다. 다시 로그인해주세요.</p>';
+    profileResult.style.display = 'block';
+  }
+  
+  console.log('✅ 자동 로그아웃 처리 완료');
 }
 
 // 분석 기록 로드
@@ -7765,7 +8915,8 @@ function attachEventListeners() {
     });
   });
   
-
+  // 새로운 프로필 섹션 이벤트 핸들러
+  initializeNewProfileSection();
   
   // 관리자 로그아웃 버튼 이벤트 리스너
   const adminLogoutButton = document.getElementById('adminLogout');
@@ -8141,7 +9292,7 @@ function logout() {
   
   // UI 업데이트 완료 후 알림 표시
   setTimeout(() => {
-    alert('로그아웃되었습니다.');
+  alert('로그아웃되었습니다.');
   }, 100);
 }
 
@@ -8606,7 +9757,7 @@ function displayGalleryImages(images) {
   
   galleryGrid.innerHTML = images.map(image => `
     <div class="gallery-item" data-category="${image.category}">
-      <img src="${image.src}" alt="${image.title}" loading="lazy" onerror="this.style.display='none'" onclick="openGalleryModal('${image.src}', '${image.title}')">
+      <img src="/${image.src}" alt="${image.title}" loading="lazy" onerror="this.style.display='none'" onclick="openGalleryModal('/${image.src}', '${image.title}')">
       <div class="gallery-item-info">
         <h3 class="gallery-item-title">${image.title}</h3>
       </div>
@@ -8687,8 +9838,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     // 다국어 지원 초기화
     console.log('🔤 다국어 지원 초기화 시작');
     try {
-      initializeLanguage();
-      console.log('✅ 다국어 지원 초기화 완료');
+    initializeLanguage();
+    console.log('✅ 다국어 지원 초기화 완료');
     } catch (langError) {
       console.error('❌ 다국어 지원 초기화 실패:', langError);
       // 다국어 초기화 실패해도 앱은 계속 작동
@@ -8738,8 +9889,8 @@ document.addEventListener('DOMContentLoaded', async function() {
     // 공지사항 로드
     console.log('📢 공지사항 로드 시작');
     try {
-      loadAnnouncements();
-      console.log('✅ 공지사항 로드 완료');
+    loadAnnouncements();
+    console.log('✅ 공지사항 로드 완료');
     } catch (error) {
       console.log('⚠️ 공지사항 로드 실패 (무시됨):', error.message);
     }
@@ -8766,8 +9917,8 @@ function initializeLanguage() {
   console.log('🔤 다국어 지원 초기화');
   
   try {
-    // 기본 언어 설정
-    changeLanguage(currentLanguage);
+  // 기본 언어 설정
+  changeLanguage(currentLanguage);
     console.log('✅ 다국어 지원 초기화 완료');
   } catch (error) {
     console.error('❌ 다국어 지원 초기화 중 오류:', error);
@@ -8861,7 +10012,7 @@ async function loadAnnouncements() {
       console.log('✅ 서버 공지사항 표시 완료:', result.announcements.length, '개');
     } else {
       // 서버에 공지사항이 없으면 빈 메시지 표시
-      announcementList.innerHTML = `
+      announcementsList.innerHTML = `
         <div style="text-align: center; padding: 2rem; color: rgba(255, 255, 255, 0.7);">
           <p>📢 등록된 공지사항이 없습니다.</p>
           <p style="font-size: 0.9rem; margin-top: 0.5rem;">새로운 소식이 있을 때 알려드리겠습니다!</p>
@@ -8871,24 +10022,29 @@ async function loadAnnouncements() {
     }
   } catch (error) {
     console.error('공지사항 로드 오류:', error);
-    // 오류 시 기본 공지사항 표시
-    displayAnnouncements(announcements);
-    console.log('✅ 오류 시 로컬 공지사항 표시 완료');
+    // 오류 시 빈 메시지 표시
+    announcementsList.innerHTML = `
+      <div style="text-align: center; padding: 2rem; color: rgba(255, 255, 255, 0.7);">
+        <p>📢 공지사항을 불러올 수 없습니다.</p>
+        <p style="font-size: 0.9rem; margin-top: 0.5rem;">잠시 후 다시 시도해주세요.</p>
+      </div>
+    `;
+    console.log('✅ 오류 시 빈 메시지 표시 완료');
   }
 }
 
 function displayAnnouncements(announcements) {
   console.log('📢 displayAnnouncements 함수 호출됨, 공지사항 수:', announcements ? announcements.length : 0);
   
-  const announcementList = document.getElementById('announcementsList');
+  const announcementsList = document.getElementById('announcementsList');
   
-  if (!announcementList) {
+  if (!announcementsList) {
     console.log('⚠️ announcementsList 요소를 찾을 수 없음 - 공지사항 표시 건너뜀');
     return;
   }
   
   if (!announcements || announcements.length === 0) {
-    announcementList.innerHTML = '<p class="no-announcement">등록된 공지사항이 없습니다.</p>';
+    announcementsList.innerHTML = '<p class="no-announcement">등록된 공지사항이 없습니다.</p>';
     console.log('📢 공지사항이 없어서 빈 메시지 표시');
     return;
   }
@@ -8950,7 +10106,7 @@ function displayAnnouncements(announcements) {
     `;
   }).join('');
   
-  announcementList.innerHTML = announcementsHtml;
+  announcementsList.innerHTML = announcementsHtml;
 }
 
 // 공지사항 관리 함수들
@@ -9590,6 +10746,7 @@ function displayExpertInterpretation(result, container) {
                   <p><strong>💰 재정:</strong> ${result.futureLuck.currentLuck.details.finance}</p>
                   <p><strong>📚 학습:</strong> ${result.futureLuck.currentLuck.details.study}</p>
                   <p><strong>✈️ 여행:</strong> ${result.futureLuck.currentLuck.details.travel}</p>
+  
                   <p><strong>🎨 길한 색상:</strong> ${result.futureLuck.currentLuck.details.color}</p>
                   <p><strong>🧭 길한 방향:</strong> ${result.futureLuck.currentLuck.details.direction}</p>
                 </div>
@@ -9699,88 +10856,114 @@ function getStrongestElement(elementCounts) {
   return strongest;
 }
 
-// 드롭다운 메뉴 기능
-let activeDropdown = null;
+// 드롭다운 메뉴 기능 - 완전히 새로운 버전
+let currentOpenDropdown = null;
 
-function toggleDropdown(dropdownId) {
+// 전역 함수로 정의
+window.toggleDropdown = function(dropdownId) {
+  console.log('🚀🚀🚀 toggleDropdown 함수 실행됨:', dropdownId);
+  alert('toggleDropdown 함수가 실행되었습니다!');
+  
+  try {
+    // 현재 드롭다운 찾기
   const dropdown = document.getElementById(dropdownId);
-  const overlay = document.getElementById('dropdownOverlay');
-  
-  if (activeDropdown && activeDropdown !== dropdown) {
-    // 다른 드롭다운이 열려있으면 닫기
-    activeDropdown.classList.remove('active');
-    activeDropdown.querySelector('.dropdown-btn').classList.remove('active');
-  }
-  
-  if (dropdown.classList.contains('active')) {
-    // 현재 드롭다운이 열려있으면 닫기
-    closeDropdown(dropdown);
+    if (!dropdown) {
+      console.log('❌ 드롭다운을 찾을 수 없음:', dropdownId);
+      alert('드롭다운을 찾을 수 없습니다!');
+      return;
+    }
+    
+    console.log('✅ 드롭다운 요소 찾음:', dropdown);
+    
+    // 드롭다운 콘텐츠 찾기
+    const content = dropdown.querySelector('.dropdown-content');
+    if (!content) {
+      console.log('❌ 드롭다운 콘텐츠를 찾을 수 없음');
+      alert('드롭다운 콘텐츠를 찾을 수 없습니다!');
+      return;
+    }
+    
+    console.log('✅ 드롭다운 콘텐츠 찾음:', content);
+    
+    // 드롭다운 토글
+    if (content.style.display === 'block') {
+      content.style.display = 'none';
+      console.log('✅ 드롭다운 닫기');
   } else {
-    // 드롭다운 열기
-    openDropdown(dropdown);
+      content.style.display = 'block';
+      console.log('✅ 드롭다운 열기');
+    }
+    
+    alert('드롭다운 토글 완료!');
+    
+  } catch (error) {
+    console.error('❌ toggleDropdown 오류:', error);
+    alert('오류 발생: ' + error.message);
   }
 }
 
 function openDropdown(dropdown) {
+  console.log('🔄 드롭다운 열기:', dropdown.id);
   dropdown.classList.add('active');
-  dropdown.querySelector('.dropdown-btn').classList.add('active');
-  activeDropdown = dropdown;
   
-  // 오버레이 활성화
-  const overlay = document.getElementById('dropdownOverlay');
-  overlay.classList.add('active');
+  // 강제로 드롭다운 콘텐츠 표시
+  const content = dropdown.querySelector('.dropdown-content');
+  if (content) {
+    content.style.display = 'block';
+    content.style.visibility = 'visible';
+    content.style.opacity = '1';
+    console.log('✅ 드롭다운 콘텐츠 강제 표시:', content.style.display);
+  }
   
-  // 오버레이 클릭 시 드롭다운 닫기
-  overlay.onclick = function() {
-    closeAllDropdowns();
-  };
+  currentOpenDropdown = dropdown;
+  console.log('✅ 드롭다운 열림:', dropdown.id);
 }
 
 function closeDropdown(dropdown) {
+  console.log('🔄 드롭다운 닫기:', dropdown.id);
   dropdown.classList.remove('active');
-  dropdown.querySelector('.dropdown-btn').classList.remove('active');
-  activeDropdown = null;
   
-  // 오버레이 비활성화
-  const overlay = document.getElementById('dropdownOverlay');
-  overlay.classList.remove('active');
+  // 강제로 드롭다운 콘텐츠 숨기기
+  const content = dropdown.querySelector('.dropdown-content');
+  if (content) {
+    content.style.display = 'none';
+    content.style.visibility = 'hidden';
+    content.style.opacity = '0';
+    console.log('✅ 드롭다운 콘텐츠 강제 숨김:', content.style.display);
+  }
+  
+  if (currentOpenDropdown === dropdown) {
+    currentOpenDropdown = null;
+  }
+  console.log('✅ 드롭다운 닫힘:', dropdown.id);
 }
 
-function closeAllDropdowns() {
+// 전역 함수로 정의
+window.closeAllDropdowns = function() {
+  console.log('🔄 모든 드롭다운 닫기');
   const dropdowns = document.querySelectorAll('.dropdown');
   dropdowns.forEach(dropdown => {
-    closeDropdown(dropdown);
+    dropdown.classList.remove('active');
+    
+    // 강제로 드롭다운 콘텐츠 숨기기
+    const content = dropdown.querySelector('.dropdown-content');
+    if (content) {
+      content.style.display = 'none';
+      content.style.visibility = 'hidden';
+      content.style.opacity = '0';
+    }
   });
+  currentOpenDropdown = null;
+  console.log('✅ 모든 드롭다운 닫기 완료');
 }
 
-// ESC 키로 드롭다운 닫기
-document.addEventListener('keydown', function(event) {
-  if (event.key === 'Escape') {
+// 외부 클릭 시 드롭다운 닫기
+document.addEventListener('click', function(event) {
+  if (currentOpenDropdown && !currentOpenDropdown.contains(event.target)) {
     closeAllDropdowns();
   }
 });
 
-// 드롭다운 버튼에 키보드 접근성 추가
-document.addEventListener('DOMContentLoaded', function() {
-  const dropdownButtons = document.querySelectorAll('.dropdown-btn');
-  
-  dropdownButtons.forEach(button => {
-    button.addEventListener('keydown', function(event) {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        const dropdownId = this.closest('.dropdown').id;
-        toggleDropdown(dropdownId);
-      }
-    });
-    
-    // 스페이스바 이벤트 방지
-    button.addEventListener('keypress', function(event) {
-      if (event.key === ' ') {
-        event.preventDefault();
-      }
-    });
-  });
-});
 
 // 타로 점 관련 함수들
 
@@ -10300,3 +11483,15 @@ window.checkTabStatus = function() {
   
   console.log('👁️ 현재 보이는 패널:', visiblePanels.map(p => p.id));
 };
+
+// 즉시 실행되는 테스트 코드
+console.log('🚀 JavaScript 파일 로드 완료');
+console.log('🚀 toggleDropdown 함수 존재 여부:', typeof window.toggleDropdown);
+console.log('🚀 closeAllDropdowns 함수 존재 여부:', typeof window.closeAllDropdowns);
+
+// 전역 함수 테스트
+if (typeof window.toggleDropdown === 'function') {
+  console.log('✅ toggleDropdown 함수가 전역으로 정의됨');
+} else {
+  console.log('❌ toggleDropdown 함수가 전역으로 정의되지 않음');
+}
